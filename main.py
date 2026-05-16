@@ -1,0 +1,88 @@
+import torch
+
+from trainer import Trainer
+from config import Config
+from evaluation_metric import evaluate_metric, save_eval_excel
+import argparse
+
+# 可以临时指定配置,否则默认为config的全局项目配置
+def get_args():
+    """命令行参数"""
+    parser = argparse.ArgumentParser()
+    # 模式选择
+    parser.add_argument("--mode", default=None, choices=["train", "test", "eval"],help="运行模式: 训练 或 测试 或 评估")
+    # 核心参数选择
+    parser.add_argument("--hash_model", default=None, choices=["MLP", "DCHMT", "NEW"], help="哈希模块选择")
+    parser.add_argument("--dataset", default=None, choices=["flickr25k", "coco2017", "nuswide"],help="数据集选择")
+    parser.add_argument("--hash_dim", type=int, default=None, help="哈希码维度")
+
+    # 训练参数
+    parser.add_argument("--result_dir", type=str, default=None, help="训练结果以及后续测评路径")
+    parser.add_argument("--epochs", type=int, default=None, help="训练轮数")
+    parser.add_argument("--validate_freq", type=int, default=None, help="验证频率")
+
+    # 测试参数
+    parser.add_argument("--test_model", default=None, help="测试时指定模型路径 (默认用最好的)")
+
+    return parser.parse_args()
+
+def run_pipeline(base_config, stages):
+    from copy import deepcopy
+    import torch
+    for stage_id, stage_cfg in stages.items():
+        enable = stage_cfg.get("enable", True)
+        if not enable:
+            print(f"⏭️ 跳过 Stage {stage_id}")
+            continue
+        print(f"🚀 训练 Stage {stage_id}")
+        cfg = deepcopy(base_config)
+        cfg.train_stage = stage_id
+        # 覆盖参数
+        for k, v in stage_cfg.items():
+            if k != "enable":
+                setattr(cfg, k, v)
+        trainer = Trainer(cfg)
+        trainer.train()
+        trainer.finalize()
+
+        del trainer
+        torch.cuda.empty_cache()
+
+
+if __name__ == '__main__':
+    # 获取命令行参数
+    args = get_args()
+    # 初始化配置
+    config = Config.from_cli(args)
+
+    # 训练或测试
+    if config.mode == "train":
+        # 开始训练
+        # stage == 0, 则是依次训练所有阶段
+        if config.train_stage == 0:
+            run_pipeline(config, config.stages)
+        else:
+            trainer = Trainer(config)
+            trainer.train()
+            trainer.finalize()
+    elif config.mode == "test":
+        config.train_stage = 3
+        config.use_real_mAP = True
+        # 初始化训练器
+        trainer = Trainer(config)
+        # 测试模型
+        trainer.test(ckpt_path=config.test_model)
+    elif config.mode == "eval":
+        config.train_stage = 0
+        # 评估模型
+        print("evaluating...")
+        results = evaluate_metric(eval_source=config.eval_filepath,
+                                  map_klist=config.map_klist,
+                                  precision_klist=config.precision_klist,
+                                  recall_klist=config.recall_klist,
+                                  pr_rlist=config.pr_rlist,
+                                  d_type=config.d_type)
+        print(results)
+        # 保存评估结果到excel中
+        save_eval_excel(results, config.eval_xlsx_path, map_klist=config.map_klist, precision_klist=config.precision_klist, recall_klist=config.recall_klist)
+
