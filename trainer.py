@@ -8,6 +8,7 @@ from loss import InfoNCELoss, QuantizationLoss, SupConLoss, EuclideanLoss, Super
 from evaluation_metric import evaluate_map, save_eval_data
 
 import datetime
+import math
 import os
 import torch
 import pickle
@@ -58,7 +59,7 @@ class Trainer:
 
         setup_seed()
         # 消耗部分随机数
-        n = 0
+        n = 1
         for _ in range(n):
             n1 = random.random()
             n2 = np.random.random()
@@ -237,27 +238,29 @@ class Trainer:
         elif self.config.train_stage == 2:
             # ⚠️ 改为：只解冻 CLIP 的高层及投影层，冻结底层
             # 定义需要解冻的关键词列表（根据 ViT-B/32 的命名）
-            unfreeze_keywords = [
-                "visual.proj",  # 视觉投影层
-                "text_projection",  # 文本投影层
-                "ln_final",  # 最后一层的 LayerNorm
-                "resblocks.11",  # 最后一个 Transformer block
-                "resblocks.10",  # 可选：再多解冻一层，增强拟合能力
-                # 如果效果还不够，可以继续加 "resblocks.9"，但一般11+10足够
-            ]
-            clip_params = []
-            # 遍历 CLIP 模型里所有参数
-            for name, param in self.model.MultiLabelClassifier.clip.named_parameters():
-                if any(k in name for k in unfreeze_keywords):
-                    param.requires_grad = True
-                    clip_params.append(param)
-                else:
-                    param.requires_grad = False
+            # unfreeze_keywords = [
+            #     "visual.proj",  # 视觉投影层
+            #     "text_projection",  # 文本投影层
+            #     "ln_final",  # 最后一层的 LayerNorm
+            #     "resblocks.11",  # 最后一个 Transformer block
+            #     "resblocks.10",  # 可选：再多解冻一层，增强拟合能力
+            #     # 如果效果还不够，可以继续加 "resblocks.9"，但一般11+10足够
+            # ]
+            # clip_params = []
+            # # 遍历 CLIP 模型里所有参数
+            # for name, param in self.model.MultiLabelClassifier.clip.named_parameters():
+            #     if any(k in name for k in unfreeze_keywords):
+            #         param.requires_grad = True
+            #         clip_params.append(param)
+            #     else:
+            #         param.requires_grad = False
+            for p in self.model.MultiLabelClassifier.clip.parameters():
+                p.requires_grad = True
             # Adapter 依然全部解冻
             for p in adapter_params:
                 p.requires_grad = True
             param_groups += [
-                {'params': clip_params, 'lr': self.config.clip_lr, 'name': 'clip'},  # 关键：降低学习率
+                {'params': self.model.MultiLabelClassifier.clip.parameters(), 'lr': self.config.clip_lr, 'name': 'clip'},  # 关键：降低学习率
                 {'params': adapter_params, 'lr': self.config.adapter_lr, 'name': 'adapter'}
             ]
 
@@ -481,10 +484,32 @@ class Trainer:
 
         return loss_dict
 
+    def _get_fractional_validation_schedule(self, num_batches, validate_freq, epoch):
+        """Return batch checkpoints for validate_freq values smaller than one epoch."""
+        if validate_freq >= 1:
+            return {}
+
+        schedule = {}
+        fraction = validate_freq
+        eps = 1e-9
+        while fraction < 1.0 + eps:
+            progress = min(fraction, 1.0)
+            batch_idx = min(num_batches, max(1, math.ceil(num_batches * progress)))
+            schedule.setdefault(batch_idx, epoch - 1 + progress)
+            fraction += validate_freq
+
+        schedule[num_batches] = float(epoch)
+
+        return schedule
+
+    def _tensorboard_step(self):
+        return int(round(float(self.epoch) * 1000))
+
     # 训练一个epoch
-    def train_one_epoch(self,epoch):
+    def train_one_epoch(self,epoch, validation_schedule=None):
         # 训练模式
         self.model.train()
+        validation_schedule = validation_schedule or {}
         # 初始化损失
         epoch_loss = {}
         # 初始化准确率
@@ -539,6 +564,17 @@ class Trainer:
 
                 epoch_loss[k] += v.detach().item()
 
+            batch_idx = step + 1
+            if batch_idx in validation_schedule:
+                self.epoch = validation_schedule[batch_idx]
+                logging.info(
+                    f"--- In-epoch validation at epoch {self.epoch:.4g} "
+                    f"({batch_idx}/{len(self.train_dataloader)} batches) ---"
+                )
+                self.validate()
+                self.model.train()
+                self.epoch = epoch
+
         # 打印数据流
         dim = self.config.hash_dim_list[0]
         logging.info(f"output_dict['image_class'][0]: {output_dict_print['image_class'][0]}")
@@ -588,13 +624,13 @@ class Trainer:
         if self.writer is not None:
             # TensorBoard记录损失（epoch 级）
             for k, v in avg_loss.items():
-                self.writer.add_scalar(f"Loss/{k}", v, epoch)
+                self.writer.add_scalar(f"Loss/{k}", v, self._tensorboard_step())
             # tensorboard记录模型权重和梯度
             for name, param in self.model.named_parameters():
                 if param.requires_grad:
-                    self.writer.add_histogram(f"Weights/{name}", param, epoch)
+                    self.writer.add_histogram(f"Weights/{name}", param, self._tensorboard_step())
                 if param.grad is not None:
-                    self.writer.add_histogram(f"Grads/{name}", param.grad, epoch)
+                    self.writer.add_histogram(f"Grads/{name}", param.grad, self._tensorboard_step())
 
         if not self.config.save_just_best:
             path = os.path.join(self.checkpoint_dir, f"stage{self.config.train_stage}_model_epoch_{self.epoch}.pth")
@@ -632,7 +668,7 @@ class Trainer:
             logging.info("Stage 3: 标签映射")
             # 加载 Stage 2 训练好的模型
             if self.config.load_pretrained_model:
-                path = get_path(1)
+                path = get_path(2)
                 self.load_trained_model(path, "MultiLabelClassifier")
                 # ===== 添加这行：冻结分类器的 BatchNorm 行为 =====
                 self.model.MultiLabelClassifier.eval()
@@ -678,6 +714,12 @@ class Trainer:
             path = self.config.stage_model_paths[self.config.train_stage]
             self.save_model(path)
 
+        if self.config.initial_validate:
+            self.epoch = 0.0
+            logging.info("--- Initial validation at epoch 0.0 before training ---")
+            self.validate()
+            self.model.train()
+
         # 循环训练所有epoch
         for epoch in range(1, epochs + 1):
             logging.info(f"===========Stage {self.config.train_stage} - Training epoch: {epoch}/{epochs}=============")
@@ -700,9 +742,19 @@ class Trainer:
                         lr_record[name].append(lr)
 
             # 训练一个epoch
-            self.train_one_epoch(epoch)
+            if validate_freq <= 0:
+                raise ValueError("validate_freq must be positive")
+
+            validation_schedule = self._get_fractional_validation_schedule(
+                len(self.train_dataloader),
+                validate_freq,
+                epoch,
+            )
+
+            self.train_one_epoch(epoch, validation_schedule=validation_schedule)
             # 验证条件：第一个 epoch、最后一个 epoch、或者按频率验证
-            if epoch == 1 or epoch == epochs or epoch % validate_freq == 0:
+            if validate_freq >= 1 and (epoch == 1 or epoch == epochs or epoch % validate_freq == 0):
+                self.epoch = epoch
                 self.validate()
         logging.info("Finished training!!!")
 
@@ -740,7 +792,7 @@ class Trainer:
         # TensorBoard记录损失（epoch 级）
         if self.writer is not None:
             for k, v in avg_loss.items():
-                self.writer.add_scalar(f"Valid_Loss/{k}", v, epoch)
+                self.writer.add_scalar(f"Valid_Loss/{k}", v, self._tensorboard_step())
 
         return
 
@@ -953,9 +1005,9 @@ class Trainer:
             if self.writer is not None:
 
                 # mAP 记录到tensorboard
-                self.writer.add_scalar("Valid_acc/img", sample_acc_img, self.epoch)
-                self.writer.add_scalar("Valid_acc/txt", sample_acc_txt, self.epoch)
-                self.writer.add_scalar("Valid_acc/avg", sample_acc_avg, self.epoch)
+                self.writer.add_scalar("Valid_acc/img", sample_acc_img, self._tensorboard_step())
+                self.writer.add_scalar("Valid_acc/txt", sample_acc_txt, self._tensorboard_step())
+                self.writer.add_scalar("Valid_acc/avg", sample_acc_avg, self._tensorboard_step())
                 # 监控模型输出性能
                 self.monitor_model()
                 self.monitor_custom_pair()
@@ -997,9 +1049,9 @@ class Trainer:
 
                 if self.writer is not None:
                     # mAP 记录到tensorboard
-                    self.writer.add_scalar(f"{dim}_mAP/Image-to-Text", map_i2t, self.epoch)
-                    self.writer.add_scalar(f"{dim}_mAP/Text-to-Image", map_t2i, self.epoch)
-                    self.writer.add_scalar(f"{dim}_mAP/avg_map", avg_map, self.epoch)
+                    self.writer.add_scalar(f"{dim}_mAP/Image-to-Text", map_i2t, self._tensorboard_step())
+                    self.writer.add_scalar(f"{dim}_mAP/Text-to-Image", map_t2i, self._tensorboard_step())
+                    self.writer.add_scalar(f"{dim}_mAP/avg_map", avg_map, self._tensorboard_step())
             overall_avg_map = overall_avg_map / len(self.config.hash_dim_list)
             if overall_avg_map > self.best_overall_avg_map:
                 self.best_overall_avg_map = overall_avg_map

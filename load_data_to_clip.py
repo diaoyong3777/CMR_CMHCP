@@ -140,7 +140,7 @@ class CMRDateset(Dataset):
 def split_data(data, query_num=5000, train_num=10000, retrieval_num=None, seed=None):
     # 设置随机种子
     if seed is not None:
-        np.random.seed(1)
+        np.random.seed(seed)
 
     # 生成随机排列的索引，用于打乱数据集
     random_index = np.random.permutation(range(len(data["indexs"])))

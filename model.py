@@ -104,7 +104,7 @@ class MultiLabelClassifier(nn.Module):
         self.clip, _ = clip.load("ViT-B/32")
         self.clip.float() # clip默认fp16,可以改为32数值更稳定,不改也能兼0.容后面的哈希模块
         self.image_adapter = nn.ModuleDict({
-            'mlp': MLPLayer([512, 256, out_dim], dropout=dropout, activation='relu'),
+            'mlp': MLPLayer([512, 512, out_dim], dropout=dropout, activation='relu'),
             # 'mlp1': MLPLayer([512, 2048, 512],dropout=0.5,activation='gelu'),
             # 'mlp2': MLPLayer([512, 2048, 512],dropout=0.5,activation='gelu'),
             # 'mlp3': MLPLayer([512, 128, out_dim],dropout=0.5,activation='gelu'),
@@ -114,7 +114,7 @@ class MultiLabelClassifier(nn.Module):
         })
         # self.text_adapter = self.image_adapter
         self.text_adapter = nn.ModuleDict({
-            'mlp': MLPLayer([512, 256, out_dim], dropout=dropout, activation='relu'),
+            'mlp': MLPLayer([512, 512, out_dim], dropout=dropout, activation='relu'),
             # 'mlp1': MLPLayer([512, 2048, 512], dropout=0.5, activation='gelu'),
             # 'mlp2': MLPLayer([512, 2048, 512], dropout=0.5, activation='gelu'),
             # 'mlp3': MLPLayer([512, 256, out_dim], dropout=0.5, activation='gelu'),

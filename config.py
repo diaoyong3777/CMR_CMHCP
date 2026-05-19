@@ -7,7 +7,7 @@ class Config:
     """参数配置类"""
 
     # ============ 数据配置 ============
-    dataset: str = "coco2017" # 数据集：flickr25k, coco2017, nuswide
+    dataset: str = "flickr25k" # 数据集：flickr25k, coco2017, nuswide
 
     pkl_file: str = field(init=False) # 不直接初始化，后续根据数据集动态生成。
     images_dir: str = field(init=False)
@@ -25,19 +25,15 @@ class Config:
     # ============ 训练次数控制 ============
     train_stage: int = 0  # 训练阶段：1, 2, 3, 0
     stages: dict = field(default_factory=lambda: {
-        # 3: dict(enable=True, load_pretrained_model=False, epochs=5, validate_freq=1, LabelProjector_lr=1e-3,
-        #         use_real_mAP=False, batch_size=1024, warmup_proportion=0.02, b2=0.999),
-        1: dict(enable=False, load_pretrained_model=False,epochs=5, validate_freq=1, adapter_lr=1e-3,batch_size=128,warmup_proportion=0.02,b2=0.99),
-        # 2: dict(enable=True, load_pretrained_model=True,epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-4,warmup_proportion=0.02,b2=0.99),
-        3: dict(enable=False, load_pretrained_model=True,epochs=5, validate_freq=1, LabelProjector_lr=1e-3, use_real_mAP=False, batch_size=128,warmup_proportion=0.02,b2=0.99),
-        4: dict(enable=True, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=0,
-                LabelProjector_lr=0, use_real_mAP=True, batch_size=128, warmup_proportion=0.2,b2=0.99),
-        # 4: dict(enable=True, load_pretrained_model=True, epochs=2, validate_freq=1, clip_lr=1e-7, adapter_lr=1e-7,
-        #         LabelProjector_lr=1e-7, use_real_mAP=True, batch_size=64, warmup_proportion=0.00, b2=0.999),
+        1: dict(enable=0, load_pretrained_model=False,epochs=5, validate_freq=1, adapter_lr=1e-3,batch_size=64,warmup_proportion=0.02,b2=0.99),
+        2: dict(enable=0, load_pretrained_model=True,epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-5,batch_size=64,warmup_proportion=0.02,b2=0.99),
+        3: dict(enable=0, load_pretrained_model=True,epochs=5, validate_freq=1, LabelProjector_lr=1e-3, use_real_mAP=False, batch_size=128,warmup_proportion=0.02,b2=0.99),
+        4: dict(enable=1, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-3,
+                LabelProjector_lr=1e-3, use_real_mAP=True, batch_size=128, warmup_proportion=0.02,b2=0.99),
 
     })
     epochs: int = 10  # 训练轮次：10, 20, 30, 40, 50, 100
-    validate_freq: int = 3  # 训练中途验证频率【当轮次/频率能除尽, 则会验证最后一个epoch】【当频率大于轮次，则不会进行验证】【main函数里已实现补充验证】
+    validate_freq: float = 3  # validate frequency; >=1 means every N epochs, 0<N<1 means fractions such as 0.5 epoch
 
     # ============ 核心调优参数 ============
     hash_model: str = 'MLP' # 哈希模块：MLP, DCHMT,VotingHash,VotingHashConv
@@ -49,7 +45,7 @@ class Config:
     temperature: float = 1  # InfoNCE温度：0.07, 0.1, 0.5, 1【小了大了反而变差】
     margin: float = 4  # CE margin：0, 1, 10,100, sqrt(2dim)【拉远负样本距离】
     quant_mode: str = 'l1'  # 量化模式：'l1', 'l2'【l1更稳定】
-    loss_weights: list = field(default_factory=lambda: [1,0,0.0])  # 损失权重[w_supcon,w_infonce,w_quant]
+    loss_weights: list = field(default_factory=lambda: [1,0.1,0.00])  # 损失权重[w_supcon,w_infonce,w_quant]
     w_text: float = 1 # 文本权重
     dropout: float = 0.  # Dropout：0.1, 0.2, 0.3, 0.4, 0.5【小一点好】
 
@@ -64,8 +60,9 @@ class Config:
     # ============ 训练监控配置 ============
     use_real_mAP: bool = False  # 是否使用真实mAP【标签压缩阶段or最终评估整体真实mAP】
     valid_d_type: str = "hamming"  # 验证时的距离类型【hamming, cosine, euclidean,rel】
+    initial_validate: bool = True  # 是否在训练前记录 epoch 0 的初始验证结果
     need_tensorboard: bool = False  # 是否需要tensorboard
-    need_valid_loss: bool = False  # 是否需要记录验证损失【分析过拟合】
+    need_valid_loss: bool = True  # 是否需要记录验证损失【分析过拟合】
     save_model: bool = True  # 是否保存模型
     save_just_best: bool = True  # 是否只保存最佳模型
 
@@ -75,7 +72,7 @@ class Config:
     log_dir: str = field(init=False)  # 日志保存路径
     tensorboard_dir: str = field(init=False)  # tensorboard保存路径
     checkpoint_dir: str = field(init=False) # 检查点保存路径
-    stage_model_paths: dict = field(init=False)
+    stage_model_paths: dict | None = None # 每个阶段的模型路径
     load_pretrained_model: bool = False # 是否加载前面阶段预训练的模型
     pretrained_model_paths: dict = field(default_factory=dict) # 预训练模型路径
 
@@ -97,7 +94,7 @@ class Config:
     d_type: str = "hamming" # 评估时的距离类型 【hamming, cosine, euclidean,rel】
 
     # ============ 随机种子 ============
-    seed: int = 0
+    seed: int = 1
 
 
     # ============ app【相对于app目录下】 ===============
@@ -166,23 +163,18 @@ class Config:
     def _setup_paths(self):
         # 命令行未明确指定，则自动生成
         if self.result_dir is None:
-            self.result_dir = f"results/temp/{self.hash_model}-{self.dataset}-{self.hash_dim_list}bit"
+            self.result_dir = f"results/temp/{self.hash_model}-{self.dataset}-{self.hash_dim_list}bit111"
         # 训练
         self.log_dir = f"{self.result_dir}/train_test.log"
         self.tensorboard_dir = f"{self.result_dir}/stage{self.train_stage}_tensorboard"
         self.checkpoint_dir = f"{self.result_dir}/checkpoints"
-        self.stage_model_paths = {
-            1: f"{self.result_dir}/classifier_pre_best_model.pth",
-            2: f"{self.result_dir}/classifier_best_model.pth",
-            3: f"{self.result_dir}/projector_best_model.pth",
-            4: f"{self.result_dir}/entity_best_model.pth",
-        }
-        # self.stage_model_paths = {
-        #     1: f"{self.result_dir}/best_model.pth",
-        #     2: f"{self.result_dir}/best_model.pth",
-        #     3: f"{self.result_dir}/best_model.pth",
-        #     4: f"{self.result_dir}/best_model.pth",
-        # }
+        if self.stage_model_paths is None:
+            self.stage_model_paths = {
+                1: f"{self.result_dir}/classifier_pre_best_model.pth",
+                2: f"{self.result_dir}/classifier_best_model.pth",
+                3: f"{self.result_dir}/projector_best_model.pth",
+                4: f"{self.result_dir}/entity_best_model.pth",
+            }
         # 预训练模型路径
         if self.pretrained_model_paths is None:
             self.pretrained_model_paths = self.stage_model_paths

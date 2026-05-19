@@ -19,7 +19,9 @@ def get_args():
     # 训练参数
     parser.add_argument("--result_dir", type=str, default=None, help="训练结果以及后续测评路径")
     parser.add_argument("--epochs", type=int, default=None, help="训练轮数")
-    parser.add_argument("--validate_freq", type=int, default=None, help="验证频率")
+    parser.add_argument("--validate_freq", type=float, default=None, help="验证频率")
+    parser.add_argument("--initial_validate", action=argparse.BooleanOptionalAction, default=None, help="训练前执行 epoch 0 初始验证")
+    parser.add_argument("--need_valid_loss", action=argparse.BooleanOptionalAction, default=None, help="记录验证集loss")
 
     # 测试参数
     parser.add_argument("--test_model", default=None, help="测试时指定模型路径 (默认用最好的)")

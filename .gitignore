@@ -14,6 +14,7 @@ env/
 .vscode/
 .DS_Store
 Thumbs.db
+~$*
 
 # Dataset and generated retrieval assets
 pkl_dataset/*.pkl

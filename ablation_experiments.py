@@ -4,51 +4,51 @@ from math import sqrt
 from config import Config
 from trainer import Trainer
 import datetime
+import os
 import time
 import torch
 import numpy as np
+from glob import glob
 
-ROOT = "results/ablation_results/stage4"
+ROOT = "results/ablation_results/pk"
+DELETE_PTH_AFTER_EXP = False
 
-# 预训练模型路径（Stage 1 分类器 + Stage 3 标签投影器）
-PRETRAIN_DIR = "results/temp/MLP-nuswide-[16]bit111"
 
 BASE = dict(
-    dataset="nuswide",
-    hash_dim_list=[16],
-    train_stage=4,
-    need_tensorboard=False,
-    save_model=False,
-    # Stage 4 加载预训练的 Stage1 & Stage3 模型
-    load_pretrained_model=True,
-    pretrained_model_paths={
-        1: f"{PRETRAIN_DIR}/classifier_pre_best_model.pth",
-        3: f"{PRETRAIN_DIR}/projector_best_model.pth",
-    },
-    # Stage 4 评估用真实 mAP
-    use_real_mAP=True,
-    batch_size=128,
-    epochs=5,
-    validate_freq=1,
-    warmup_proportion=0.02,
-    b2=0.99,
-)
+    temperature = 1,
+    loss_weights = [1,0.1,0],  # 损失权重[w_supcon,w_infonce,w_quant]
+    stages = {
+    1: dict(enable=True, load_pretrained_model=False, epochs=5, validate_freq=1, adapter_lr=1e-3, batch_size=128,
+            warmup_proportion=0.02, b2=0.99),
+    3: dict(enable=False, load_pretrained_model=True, epochs=5, validate_freq=1, LabelProjector_lr=1e-3,
+            use_real_mAP=False, batch_size=128, warmup_proportion=0.02, b2=0.99),
+    4: dict(enable=True, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=0,
+            LabelProjector_lr=0, use_real_mAP=True, batch_size=128, warmup_proportion=0.2, b2=0.99),
+})
+
 
 EXPS = [
     # ===== 只训 CLIP =====
-    dict(name="nuswide、5-0-0、", clip_lr=1e-5, adapter_lr=0, LabelProjector_lr=0),
-    dict(name="nuswide、4-0-0、", clip_lr=1e-4, adapter_lr=0, LabelProjector_lr=0),
+    dict(name="flickr_16bit", dataset="flickr25k", hash_dim_list=[16,32,64]),
+    # dict(name="nuswide_16bit", dataset="nuswide", hash_dim_list=[16,32,64]),
+    # dict(name="coco_16bit", dataset="coco2017", hash_dim_list=[16,32,64]),
+    # dict(name="flickr_32bit", dataset="flickr25k", hash_dim_list=[32]),
+    # dict(name="nuswide_32bit", dataset="nuswide", hash_dim_list=[32]),
+    # dict(name="coco_32bit", dataset="coco2017", hash_dim_list=[32]),
+    # dict(name="flickr_64bit", dataset="flickr25k", hash_dim_list=[64]),
+    # dict(name="nuswide_64bit", dataset="nuswide", hash_dim_list=[64]),
+    # dict(name="coco_64bit", dataset="coco2017", hash_dim_list=[64]),
 
-    # ===== 只训 adapter + projector（冻结 CLIP）====
-    dict(name="nuswide、0-6-6、", clip_lr=0, adapter_lr=1e-6, LabelProjector_lr=1e-6),
-    dict(name="nuswide、0-5-5、", clip_lr=0, adapter_lr=1e-5, LabelProjector_lr=1e-5),
-    dict(name="nuswide、0-4-4、", clip_lr=0, adapter_lr=1e-4, LabelProjector_lr=1e-4),
-    dict(name="nuswide、0-3-3、", clip_lr=0, adapter_lr=1e-3, LabelProjector_lr=1e-3),
-    dict(name="nuswide、0-2-2、", clip_lr=0, adapter_lr=1e-2, LabelProjector_lr=1e-2),
-
-    # ===== 全参数 =====
-    dict(name="nuswide、5-3-3、", clip_lr=1e-5, adapter_lr=1e-3, LabelProjector_lr=1e-3),
 ]
+
+
+def delete_pth_files(exp_dir):
+    for pth in glob(os.path.join(exp_dir, "*.pth")):
+        try:
+            os.remove(pth)
+            print(f"Deleted weight: {pth}")
+        except Exception as e:
+            print(f"Failed to delete {pth}: {e}")
 
 
 for i, exp_config in enumerate(EXPS):
@@ -84,5 +84,8 @@ for i, exp_config in enumerate(EXPS):
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
     print(f"完成 {name}, 耗时: {datetime.datetime.now() - start_time}")
+
+    if DELETE_PTH_AFTER_EXP:
+        delete_pth_files(config.result_dir)
 
     time.sleep(5)

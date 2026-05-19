@@ -11,7 +11,7 @@ xlsx_name = "stage4_train.xlsx"
 # metric1, metric2 = "sample_acc_img", "sample_acc_txt"
 metric1, metric2 = "mAP_i2t_16", "mAP_t2i_16"
 
-DELETE_PTH = True   # 改成 False 就不删
+DELETE_PTH = False   # 权重清理默认放在 ablation_experiments.py 中做
 args = parser.parse_args()
 
 ROOT = args.root
