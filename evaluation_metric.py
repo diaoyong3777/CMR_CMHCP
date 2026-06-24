@@ -1,6 +1,7 @@
 # 导入需要的库
 import os
 import pickle
+import shutil
 
 import torch  # PyTorch深度学习框架
 import numpy as np  # NumPy数值计算库
@@ -44,12 +45,17 @@ def get_all_hashs(dataloader, model, model_device):
             # # 将连续预测值量化为0-1二进制标签
             # # output_dict['image_hash'] = model.LabelProjector((output_dict['image_class'] > 0.5).float())
             # # output_dict['text_hash'] = model.LabelProjector((output_dict['text_class'] > 0.5).float())
-            if model.config.use_real_mAP:  # 整体性能
+            map_mode = getattr(model.config, "mAP_mode", "label")
+            if map_mode == "both":
+                raise ValueError("mAP_mode='both' should be handled by validate(); evaluate_map only accepts label or real.")
+            if map_mode == "real":
                 img_hashs = output_dict['image_hash']
                 txt_hashs = output_dict['text_hash']
-            else: # 标签压缩能力
+            elif map_mode == "label":
                 img_hashs = output_dict['label_hash']
                 txt_hashs = output_dict['label_hash']
+            else:
+                raise ValueError(f"Unknown mAP_mode: {map_mode}")
             # 初始化缓冲区（只在第一个batch时初始化）
             if not img_buffer:  # 如果字典为空
 
@@ -388,7 +394,7 @@ def calc_map_k(qB, rB, query_label, retrieval_label, k=None):
 # ============= 离线哈希评估 ==============
 
 # 保存评估数据
-def save_eval_data(query_dataloader, retrieval_dataloader , model, model_device, binary=False, filepath="eval.pkl"):
+def save_eval_data(query_dataloader, retrieval_dataloader , model, model_device, binary=False, filepath="eval.pkl", compat_filepath=None):
     # 1. 获取查询集的所有哈希特征和标签
     tqdm.write("提取查询集哈希特征...")
     q_i_dict, q_t_dict, q_l = get_all_hashs(query_dataloader, model, model_device)
@@ -428,17 +434,41 @@ def save_eval_data(query_dataloader, retrieval_dataloader , model, model_device,
             }
         }
 
-        # 5. 保存到文件
-        filepath = f"eval_{bit}bit.pkl"
-        with open(filepath, "wb") as f:
+        # 5. 保存到文件。单 bit 主输出使用 eval_{bit}bit.pkl，避免不同 bit 互相覆盖。
+        root, ext = os.path.splitext(filepath)
+        if root.endswith(f"_{bit}bit"):
+            bit_filepath = filepath
+        else:
+            bit_filepath = f"{root}_{bit}bit{ext or '.pkl'}"
+        os.makedirs(os.path.dirname(bit_filepath) or ".", exist_ok=True)
+        with open(bit_filepath, "wb") as f:
             pickle.dump(eval_data, f)
 
-        meta[bit] = eval_data["meta"]
+        if compat_filepath is not None:
+            os.makedirs(os.path.dirname(compat_filepath) or ".", exist_ok=True)
+            shutil.copyfile(bit_filepath, compat_filepath)
+
+        meta[bit] = {**eval_data["meta"], "filepath": bit_filepath}
     # 返回保存信息
     return meta
 
 # 加载评估数据
 def load_eval_data(filepath="eval.pkl"):
+    if not os.path.exists(filepath) and os.path.basename(filepath) == "eval.pkl":
+        eval_dir = os.path.dirname(filepath) or "."
+        candidates = [
+            os.path.join(eval_dir, name)
+            for name in os.listdir(eval_dir)
+            if name.startswith("eval_") and name.endswith("bit.pkl")
+        ] if os.path.isdir(eval_dir) else []
+
+        if len(candidates) == 1:
+            filepath = candidates[0]
+        elif len(candidates) > 1:
+            raise FileNotFoundError(
+                f"{filepath} not found, and multiple bit eval files exist: {candidates}"
+            )
+
     with open(filepath, "rb") as f:
         eval_data = pickle.load(f)
         # print(eval_data["meta"])
@@ -682,6 +712,68 @@ def calc_pr_curve(full_relevance, recall_points=None):
     return precision_points, recall_points
 
 # 计算mAP@topk
+def calc_hamming_radius_pr(query_hashs, query_labels, retrieval_hashs, retrieval_labels, radius_list=None, batch_size=128):
+    """
+    Compute Hash Lookup PR by sweeping Hamming radius.
+
+    For each query and radius r, returned samples are those with
+    Hamming distance <= r. Precision is set to 0 when no sample is returned.
+    """
+    if query_hashs.shape[1] != retrieval_hashs.shape[1]:
+        raise ValueError("query_hashs and retrieval_hashs must have the same hash bit length.")
+
+    hash_bits = query_hashs.shape[1]
+    if radius_list is None:
+        radius_list = np.arange(hash_bits + 1, dtype=np.int32)
+    else:
+        radius_list = np.asarray(radius_list, dtype=np.int32)
+
+    if radius_list.size == 0:
+        raise ValueError("radius_list must not be empty.")
+    if np.any(radius_list < 0) or np.any(radius_list > hash_bits):
+        raise ValueError(f"radius_list must be in [0, {hash_bits}].")
+
+    num_query = query_hashs.shape[0]
+    retrieval_labels_t = retrieval_labels.T
+    precision_sum = np.zeros(radius_list.shape[0], dtype=np.float64)
+    recall_sum = np.zeros(radius_list.shape[0], dtype=np.float64)
+
+    # 分批计算距离矩阵，避免一次性构造 [N_query, N_retrieval] 占用过多内存。
+    for start in tqdm(range(0, num_query, batch_size)):
+        end = min(start + batch_size, num_query)
+        batch_query_hashs = query_hashs[start:end]
+        batch_query_labels = query_labels[start:end]
+
+        distance_matrix = calc_distance(batch_query_hashs, retrieval_hashs, d_type="hamming")
+        relevance_matrix = (batch_query_labels @ retrieval_labels_t > 0)
+        total_relevant = np.sum(relevance_matrix, axis=1).astype(np.float64)
+
+        for idx, radius in enumerate(radius_list):
+            retrieved_matrix = distance_matrix <= radius
+            retrieved_count = np.sum(retrieved_matrix, axis=1).astype(np.float64)
+            relevant_retrieved = np.sum(retrieved_matrix & relevance_matrix, axis=1).astype(np.float64)
+
+            precision = np.divide(
+                relevant_retrieved,
+                retrieved_count,
+                out=np.zeros_like(relevant_retrieved, dtype=np.float64),
+                where=retrieved_count > 0,
+            )
+            recall = np.divide(
+                relevant_retrieved,
+                total_relevant,
+                out=np.zeros_like(relevant_retrieved, dtype=np.float64),
+                where=total_relevant > 0,
+            )
+
+            precision_sum[idx] += np.sum(precision)
+            recall_sum[idx] += np.sum(recall)
+
+    precision_curve = precision_sum / num_query
+    recall_curve = recall_sum / num_query
+    return precision_curve, recall_curve, radius_list
+
+
 def calc_map_topk(topk_relevance, topk=None):
     """
     计算 mAP@K，可以输入单个数字或数组，支持 topk=None 表示全量
@@ -745,8 +837,9 @@ def evaluate_metric(eval_source, map_klist=None, precision_klist=None, recall_kl
     results["relevance_num"] = r_i.shape[0]
     results["hash_bits"] = q_i.shape[1]
     results["label_dim"] = q_l.shape[1]
+    is_binary = bool(eval_data.get("meta", {}).get("binary", False))
     if "meta" in eval_data and "binary" in eval_data["meta"]:
-        results["type"] = "hash" if eval_data["meta"]["binary"] else "real"
+        results["type"] = "hash" if is_binary else "real"
     results["d_type"] = d_type
     # i 2 t
     topk_relevance1 = calc_topk_relevance1(q_i, q_l, r_t, r_l, topk=None, d_type=d_type) # 返回整个相关性矩阵用于后续计算 [query_num, retrieval_num]
@@ -771,6 +864,19 @@ def evaluate_metric(eval_source, map_klist=None, precision_klist=None, recall_kl
     results["recall"] = [(r1 + r2) / 2 for r1, r2 in zip(recall1, recall2)]
     p_curve = (p_curve1 + p_curve2) / 2
     results["pr_curve"] = (p_curve, r_curve)
+
+    if d_type == "hamming" and is_binary:
+        radius_p1, radius_r1, radius_list = calc_hamming_radius_pr(q_i, q_l, r_t, r_l)
+        radius_p2, radius_r2, _ = calc_hamming_radius_pr(q_t, q_l, r_i, r_l, radius_list=radius_list)
+        results["hamming_radius_pr"] = {
+            "radius": radius_list,
+            "precision_i2t": radius_p1,
+            "recall_i2t": radius_r1,
+            "precision_t2i": radius_p2,
+            "recall_t2i": radius_r2,
+            "precision": (radius_p1 + radius_p2) / 2,
+            "recall": (radius_r1 + radius_r2) / 2,
+        }
     return results
 
 
@@ -857,6 +963,18 @@ def save_eval_excel(results,save_path,map_klist=None,precision_klist=None,recall
         "precision": p_curve
     })
 
+    radius_pr = results.get("hamming_radius_pr")
+    if radius_pr is not None:
+        df_radius_pr = pd.DataFrame({
+            "radius": radius_pr["radius"],
+            "recall": radius_pr["recall"],
+            "precision": radius_pr["precision"],
+            "recall_i2t": radius_pr["recall_i2t"],
+            "precision_i2t": radius_pr["precision_i2t"],
+            "recall_t2i": radius_pr["recall_t2i"],
+            "precision_t2i": radius_pr["precision_t2i"],
+        })
+
     # ==========================================================
     # 4️⃣ 写入 Excel（三张表）
     # ==========================================================
@@ -864,8 +982,10 @@ def save_eval_excel(results,save_path,map_klist=None,precision_klist=None,recall
         df_summary.to_excel(writer, sheet_name="summary", index=False)
         df_topk.to_excel(writer, sheet_name="topk_metrics", index=False)
         df_pr.to_excel(writer, sheet_name="pr_curve", index=False)
+        if radius_pr is not None:
+            df_radius_pr.to_excel(writer, sheet_name="hamming_radius_pr", index=False)
 
-    print(f"✅ 详细评估结果已保存到: {save_path}")
+    print(f"[OK] 详细评估结果已保存到: {save_path}")
 
 
 

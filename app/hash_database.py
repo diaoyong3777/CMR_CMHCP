@@ -13,12 +13,21 @@ from torchvision import transforms               # PyTorch图像变换模块
 # 导入项目中的模块
 import sys                  # 系统相关功能模块
 sys.path.append('..')       # 将上一级目录（项目根目录）添加到Python路径，以便导入其他模块
-from load_data_to_clip import CMRDateset, CMRDataLoader, split_data  # 从项目导入数据加载相关类
+from load_data_to_clip import CMRDataset, CMRDataLoader, split_data  # 从项目导入数据加载相关类
 from model import CMRModel  # 从项目导入跨模态检索模型类
 from config import Config   # 从项目导入配置类
 
 
 # 哈希数据库管理类：负责生成、保存、加载和搜索图像-文本的哈希码数据库
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def resolve_app_path(path):
+    if os.path.isabs(path):
+        return path
+    return os.path.join(APP_DIR, path)
+
+
 class HashDatabase:
     """哈希数据库生成和管理类"""
 
@@ -46,12 +55,12 @@ class HashDatabase:
         self._init_model()                     # 调用内部方法初始化模型结构
 
         # 数据库存储路径
-        self.db_dir = self.config.db_dir             # 数据库文件存储目录
+        self.db_dir = resolve_app_path(self.config.db_dir)             # 数据库文件存储目录
         os.makedirs(self.db_dir, exist_ok=True)  # 创建目录（如果不存在）
 
         # 数据库文件路径（根据数据集和哈希维度动态生成文件名）
-        self.db_file = self.config.db_file
-        self.metadata_file = self.config.metadata_file
+        self.db_file = resolve_app_path(self.config.db_file)
+        self.metadata_file = resolve_app_path(self.config.metadata_file)
 
         # 数据库内容（初始化为空）
         self.image_hash_codes = None           # 图像哈希码，形状为[样本数, 哈希维度]
@@ -119,7 +128,7 @@ class HashDatabase:
         with open(pkl_file, "rb") as f:
             data = pickle.load(f)
 
-        dataset = CMRDateset(data, images_dir=images_dir, is_train=False)
+        dataset = CMRDataset(data, images_dir=images_dir, is_train=False)
         dataloader = CMRDataLoader(
             dataset,
             batch_size=batch_size,
@@ -164,7 +173,7 @@ class HashDatabase:
 
                 # 元数据按 index 对齐
                 for i in idxs.tolist():
-                    image_paths[i] = dataset.getImage(i)[2]
+                    image_paths[i] = dataset.getImagePath(i)
                     texts[i] = dataset.getText(i)[1]
 
         # ---------- numpy 化 ----------
@@ -449,7 +458,7 @@ def create_database(hash_model,dataset,hash_dim,db_type):
     db = HashDatabase(config=config)
 
     # 加载模型权重
-    model_path = config.app_model_path
+    model_path = resolve_app_path(config.app_model_path)
     db.load_trained_model(model_path)
 
     # 生成数据库

@@ -7,7 +7,7 @@ class Config:
     """参数配置类"""
 
     # ============ 数据配置 ============
-    dataset: str = "flickr25k" # 数据集：flickr25k, coco2017, nuswide
+    dataset: str = "coco2017" # 数据集：flickr25k, coco2017, nuswide
 
     pkl_file: str = field(init=False) # 不直接初始化，后续根据数据集动态生成。
     images_dir: str = field(init=False)
@@ -17,35 +17,43 @@ class Config:
     query_num: int | None = None # 查询集数量【其余检索集】
     train_num: int | None = None # 训练集数量【检索集的子集】
     retrieval_num: int | None = None # 检索集数量 None表示使用剩余所有数据
-    num_workers: int = 20  # 数据加载线程数【稍大,太大不行】
+    num_workers: int = 10  # 数据加载线程数【稍大,太大不行】
 
     # ============ 模式 ============【train：训练。test：测试给定检查点模型mAP 并生成训练时的记录信息 和 用于评估的数据字典pkl。eval评估模型各种指标】
-    mode: str = "train"  # "train" or "test" or "eval"
+    mode: str = "eval"  # "train" or "test" or "eval"
 
     # ============ 训练次数控制 ============
-    train_stage: int = 0  # 训练阶段：1, 2, 3, 0
+    train_stage: int = 0  # 训练阶段：1, 2, 3, 4, 0；0 表示按 stages 顺序执行
     stages: dict = field(default_factory=lambda: {
-        1: dict(enable=0, load_pretrained_model=False,epochs=5, validate_freq=1, adapter_lr=1e-3,batch_size=64,warmup_proportion=0.02,b2=0.99),
-        2: dict(enable=0, load_pretrained_model=True,epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-5,batch_size=64,warmup_proportion=0.02,b2=0.99),
-        3: dict(enable=0, load_pretrained_model=True,epochs=5, validate_freq=1, LabelProjector_lr=1e-3, use_real_mAP=False, batch_size=128,warmup_proportion=0.02,b2=0.99),
-        4: dict(enable=1, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-3,
-                LabelProjector_lr=1e-3, use_real_mAP=True, batch_size=128, warmup_proportion=0.02,b2=0.99),
-
+        1: dict(enable=1, load_pretrained_model=False,epochs=5, validate_freq=1, adapter_lr=1e-3,batch_size=64,warmup_proportion=0.02,b2=0.99),
+        2: dict(enable=1, load_pretrained_model=True,epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-5,batch_size=64,warmup_proportion=0.02,b2=0.99),
+        3: dict(enable=1, load_pretrained_model=True,epochs=5, validate_freq=1, LabelProjector_lr=1e-1,
+                mAP_mode="both", batch_size=64,warmup_proportion=0.02,b2=0.99,temperature=0.7),
+        4: dict(enable=1, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=0, adapter_lr=0,
+                LabelProjector_lr=1e-1,
+                mAP_mode="real", batch_size=64, warmup_proportion=0.02,
+                b2=0.99, initial_validate=False, temperature=0.7),
     })
     epochs: int = 10  # 训练轮次：10, 20, 30, 40, 50, 100
     validate_freq: float = 3  # validate frequency; >=1 means every N epochs, 0<N<1 means fractions such as 0.5 epoch
 
     # ============ 核心调优参数 ============
     hash_model: str = 'MLP' # 哈希模块：MLP, DCHMT,VotingHash,VotingHashConv
+    clip_model_path: str | None = None  # CLIP本地权重路径；None时使用ViT-B/32自动下载/缓存
     hash_dim: int = 16  # 哈希码维度：8, 16, 32, 64, 128【大一点好】
     hash_dim_list: list = field(default_factory=lambda: [16])   # 哈希码维度：8, 16, 32, 64, 128【大一点好】
     collab_dim: int = None # 协同码维度
     batch_size: int = 64  # 批量大小：16, 32, 64, 128（结合数据集、epoch、显存）【小一点好】
 
     temperature: float = 1  # InfoNCE温度：0.07, 0.1, 0.5, 1【小了大了反而变差】
+    temperature_end: float | None = None  # 阶段内温度终点；None表示固定使用temperature
+    temperature_schedule: str = "cosine"  # 阶段内温度变化方式：linear, cosine
+    learnable_temperature: bool = False  # 是否按 CLIP 风格学习 logit scale；False 时保持旧代码固定温度行为
+    temperature_lr: float = 0  # 可学习温度参数的学习率
     margin: float = 4  # CE margin：0, 1, 10,100, sqrt(2dim)【拉远负样本距离】
     quant_mode: str = 'l1'  # 量化模式：'l1', 'l2'【l1更稳定】
-    loss_weights: list = field(default_factory=lambda: [1,0.1,0.00])  # 损失权重[w_supcon,w_infonce,w_quant]
+    supcon_similarity_type: str = "relative"  # SupCon正样本权重：relative, relative_sum, jaccard, jaccard+1
+    loss_weights: list = field(default_factory=lambda: [1,0.0,0.1])  # 损失权重[w_supcon,w_infonce,w_quant]
     w_text: float = 1 # 文本权重
     dropout: float = 0.  # Dropout：0.1, 0.2, 0.3, 0.4, 0.5【小一点好】
 
@@ -58,9 +66,9 @@ class Config:
     # use_scheduler: bool = True  # 是否使用学习率调度器【epochs大的时候再开比较好】
 
     # ============ 训练监控配置 ============
-    use_real_mAP: bool = False  # 是否使用真实mAP【标签压缩阶段or最终评估整体真实mAP】
+    mAP_mode: str = "label"  # mAP评估模式：label=标签码本，real=真实图文检索，both=3阶段同时验证两者
     valid_d_type: str = "hamming"  # 验证时的距离类型【hamming, cosine, euclidean,rel】
-    initial_validate: bool = True  # 是否在训练前记录 epoch 0 的初始验证结果
+    initial_validate: bool = False  # 是否在训练前记录 epoch 0 的初始验证结果
     need_tensorboard: bool = False  # 是否需要tensorboard
     need_valid_loss: bool = True  # 是否需要记录验证损失【分析过拟合】
     save_model: bool = True  # 是否保存模型
@@ -78,8 +86,9 @@ class Config:
 
 
     # 测试
-    test_model: str | None = None # 测试模型路径
+    test_model: str | None = "results/ablation_results/final/coco2017_16bit/projector_best_model.pth" # 测试模型路径
     eval_filepath: str = field(init=False) # 离线评估数据保存路径【用于评估】
+    eval_compat_filepath: str = field(init=False) # 旧版 eval.pkl 兼容路径
     save_bincode: bool = True # 是否保存为二值哈希码pkl
     # 评估
     eval_xlsx_path: str = field(init=False) # 离线评估结果保存路径
@@ -129,9 +138,31 @@ class Config:
 
     # dataclass 自动 __init__ 之后自动调用 __post_init__()
     def __post_init__(self):
+        self._setup_hash_dim()
         self._setup_dataset()
         self._setup_paths()
         # self.setup_seed()
+
+    def _setup_hash_dim(self):
+        if isinstance(self.hash_dim_list, int):
+            self.hash_dim_list = [self.hash_dim_list]
+        else:
+            self.hash_dim_list = list(self.hash_dim_list)
+
+        if len(self.hash_dim_list) != 1:
+            raise ValueError(f"Only single-bit evaluation is supported now, got hash_dim_list={self.hash_dim_list}")
+
+        bit = int(self.hash_dim_list[0])
+        hash_dim = int(self.hash_dim)
+
+        if hash_dim != bit:
+            if hash_dim != 16 and bit != 16:
+                raise ValueError(f"Conflicting hash_dim={hash_dim} and hash_dim_list={self.hash_dim_list}")
+            if hash_dim != 16 and bit == 16:
+                bit = hash_dim
+
+        self.hash_dim = bit
+        self.hash_dim_list = [bit]
 
     # 数据集调整
     def _setup_dataset(self):
@@ -139,23 +170,25 @@ class Config:
             self.pkl_file = "pkl_dataset/flickr25k.pkl"
             self.images_dir = "/hy-tmp/mirflickr25k"
             self.label_dim = 24
-            self.query_num = self.query_num or 2000
+            self.query_num = self.query_num or 5000
             self.train_num = self.train_num or 10000
             self.retrieval_num = None
-        elif self.dataset == "nuswide":
+        elif self.dataset in ["nuswide", "nuswideR20k"]:
             self.pkl_file = "pkl_dataset/nuswide.pkl"
             self.images_dir = "/hy-tmp/nuswide"
             self.label_dim = 21
             self.query_num = self.query_num or 2100
             self.train_num = self.train_num or 10000
-            self.retrieval_num = 20000
-        elif self.dataset == "coco2017":
+            # R20k 表示仅限制检索集大小，数据源仍复用原始 nuswide
+            self.retrieval_num = 20000 if self.dataset == "nuswideR20k" else None
+        elif self.dataset in ["coco2017", "coco2017R20k"]:
             self.pkl_file = "pkl_dataset/coco2017.pkl"
             self.images_dir = "/hy-tmp/coco2017"
             self.label_dim = 80
             self.query_num = self.query_num or 5000
             self.train_num = self.train_num or 10000
-            self.retrieval_num = None
+            # R20k 表示仅限制检索集大小，数据源仍复用原始 coco2017
+            self.retrieval_num = 20000 if self.dataset == "coco2017R20k" else None
         else:
             raise ValueError(f"Unknown dataset: {self.dataset}")
 
@@ -163,7 +196,7 @@ class Config:
     def _setup_paths(self):
         # 命令行未明确指定，则自动生成
         if self.result_dir is None:
-            self.result_dir = f"results/temp/{self.hash_model}-{self.dataset}-{self.hash_dim_list}bit111"
+            self.result_dir = f"results/temp/{self.hash_model}-{self.dataset}-{self.hash_dim_list}bit_seed{self.seed}"
         # 训练
         self.log_dir = f"{self.result_dir}/train_test.log"
         self.tensorboard_dir = f"{self.result_dir}/stage{self.train_stage}_tensorboard"
@@ -182,10 +215,11 @@ class Config:
         # 测试
         # 命令行未传入 or 传入是None时 自动生成
         if self.test_model is None:
-            self.test_model = f"{self.checkpoint_dir}/stage_best_model.pth"
-        self.eval_filepath = f"{self.result_dir}/eval.pkl"
+            self.test_model = self.stage_model_paths[4]
+        self.eval_filepath = f"{self.result_dir}/eval_{self.hash_dim}bit.pkl"
+        self.eval_compat_filepath = f"{self.result_dir}/eval.pkl"
         # 评估
-        self.eval_xlsx_path = f"{self.result_dir}/eval.xlsx"
+        self.eval_xlsx_path = f"{self.result_dir}/eval_{self.hash_dim}bit.xlsx"
         # app
         self.app_model_path = os.path.join("app_model", f"{self.hash_model}_{self.dataset}_{self.hash_dim}bit_{self.db_type}_model.pth")
         self.db_file = os.path.join(self.db_dir, f"{self.hash_model}_{self.dataset}_{self.hash_dim}bit_{self.db_type}_db.pkl")

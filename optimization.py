@@ -211,8 +211,13 @@ class BertAdam(Optimizer):
                 next_v.mul_(beta2).addcmul_(grad, grad, value=1 - beta2)
 
                 # ===== 计算参数更新量 =====
-                # 偏差修正的更新量：m_t / (sqrt(v_t) + ε)
-                update = next_m / (next_v.sqrt() + group['e'])
+                # 标准 Adam 偏差修正，避免训练初期一阶/二阶矩估计偏小。
+                step_num = state['step'] + 1
+                bias_correction1 = 1 - beta1 ** step_num
+                bias_correction2 = 1 - beta2 ** step_num
+                m_hat = next_m / bias_correction1
+                v_hat = next_v / bias_correction2
+                update = m_hat / (v_hat.sqrt() + group['e'])
 
                 # ===== 权重衰减（Adam修正版）=====
                 # 重要：在Adam中，权重衰减不应与动量混合

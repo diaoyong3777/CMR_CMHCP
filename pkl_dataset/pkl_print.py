@@ -4,9 +4,42 @@ import pprint  # 导入美观打印模块，可以自动截断长数据并添加
 import numpy as np
 
 
-# path = "flickr25k.pkl"
-path = "nuswide.pkl"
-# path = "coco2017.pkl"
+BYTE_BIT_COUNTS = np.unpackbits(np.arange(256, dtype=np.uint8)[:, None], axis=1).sum(axis=1)
+
+
+def count_related_samples(label_matrix):
+    """统计每个样本与多少其它样本共享至少一个标签。"""
+    labels_bool = label_matrix.astype(bool)
+    sample_num, class_num = labels_bool.shape
+    word_num = (sample_num + 63) // 64
+    bit_masks = np.left_shift(np.uint64(1), np.arange(64, dtype=np.uint64))
+
+    # 每个类别对应一个样本集合 bitset，避免构造 N x N 相关矩阵。
+    class_bitsets = np.zeros((class_num, word_num), dtype=np.uint64)
+    for class_idx in range(class_num):
+        sample_idxs = np.flatnonzero(labels_bool[:, class_idx])
+        word_idxs = sample_idxs // 64
+        bit_idxs = sample_idxs % 64
+        np.bitwise_or.at(class_bitsets[class_idx], word_idxs, bit_masks[bit_idxs])
+
+    unique_labels, inverse = np.unique(labels_bool.astype(np.uint8), axis=0, return_inverse=True)
+    related_count_by_pattern = np.zeros(len(unique_labels), dtype=np.int64)
+
+    for pattern_idx, label_pattern in enumerate(unique_labels):
+        class_idxs = np.flatnonzero(label_pattern)
+        if len(class_idxs) == 0:
+            continue
+        related_bits = np.bitwise_or.reduce(class_bitsets[class_idxs], axis=0)
+        related_count_by_pattern[pattern_idx] = BYTE_BIT_COUNTS[related_bits.view(np.uint8)].sum()
+
+    related_with_self = related_count_by_pattern[inverse]
+    related_without_self = np.maximum(related_with_self - 1, 0)
+    return related_with_self, related_without_self
+
+
+path = "flickr25k.pkl"
+# path = "nuswide.pkl"
+path = "coco2017.pkl"
 with open(path, "rb") as f:  # 二进制读模式
     data = pickle.load(f)  # 加载数据
 
@@ -88,3 +121,13 @@ unique, counts = np.unique(ones_per_sample, return_counts=True)
 print("\n标签数量分布（前10个）:")
 for u, c in zip(unique[:10], counts[:10]):
     print(f"  {u}个标签: {c}个样本")
+
+related_with_self, related_without_self = count_related_samples(labels_array)
+print("\n相关样本统计（两个样本共享至少一个标签即认为相关）:")
+print(f"每个样本平均相关样本数（不含自身）: {related_without_self.mean():.2f}")
+print(f"每个样本平均相关样本数（含自身）: {related_with_self.mean():.2f}")
+print(f"相关样本数标准差（不含自身）: {related_without_self.std():.2f}")
+print(f"最少相关样本数（不含自身）: {related_without_self.min()}")
+print(f"最多相关样本数（不含自身）: {related_without_self.max()}")
+print(f"中位数相关样本数（不含自身）: {np.median(related_without_self):.1f}")
+print(f"平均相关比例（不含自身）: {100 * related_without_self.mean() / max(len(labels_array) - 1, 1):.2f}%")

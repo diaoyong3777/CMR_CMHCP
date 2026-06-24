@@ -28,7 +28,7 @@ import torch
 sys.path.append('..')  # 参数：要添加的目录路径
 
 # 从项目模块导入数据库类和配置类
-from hash_database import HashDatabase  # 哈希数据库管理类
+from hash_database import HashDatabase, resolve_app_path  # 哈希数据库管理类
 from config import Config                # 配置管理类
 
 
@@ -49,10 +49,10 @@ config = Config(
 # 创建数据库对象
 db = HashDatabase(config=config)
 # 加载模型权重
-model_path = config.app_model_path
+model_path = resolve_app_path(config.app_model_path)
 db.load_trained_model(model_path)
 # 加载已经生成好的数据库文件
-db_file = config.db_file
+db_file = resolve_app_path(config.db_file)
 db.load_database(db_file)
 
 

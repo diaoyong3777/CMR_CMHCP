@@ -4,6 +4,7 @@ import torch
 from torch.utils.data import Dataset, DataLoader
 # 导入random模块，用于生成随机数
 import random
+import numpy as np
 
 # 导入pickle模块，用于Python对象的序列化和反序列化操作
 import pickle
@@ -51,14 +52,16 @@ def tokenize(texts: Union[str, List[str]], context_length: int = 77, truncate: b
     return result  # 返回分词结果【多个文本 × 77个序列】
 
 # Dataset
-class CMRDateset(Dataset):
-    def __init__(self, data, images_dir, is_train=True, image_resolution=224, context_length=77,seed=None):
+class CMRDataset(Dataset):
+    def __init__(self, data, images_dir, is_train=True, image_resolution=224, context_length=77):
         self.images_dir = images_dir
         self.is_train = is_train
+        self.context_length = context_length
         # 加载数据
         self.images = data["indexs"]
         self.texts = data["captions"]
         self.labels = data["labels"]
+        self.to_tensor = ToTensor()
         # 图像预处理
         self.transform = Compose(
             ([Resize(image_resolution, interpolation=InterpolationMode.BICUBIC),
@@ -74,11 +77,19 @@ class CMRDateset(Dataset):
     def __len__(self):
         return len(self.images)
 
+    def getImagePath(self, idx):
+        return os.path.join(self.images_dir, self.images[idx].strip())
+
+    def getTrainImage(self, idx):
+        image_path = self.getImagePath(idx)
+        image = Image.open(image_path).convert("RGB")
+        return self.transform(image)
+
     # 获取图片和路径
     def getImage(self, idx):
-        image_path = os.path.join(self.images_dir,self.images[idx].strip())
+        image_path = self.getImagePath(idx)
         image = Image.open(image_path).convert("RGB")
-        raw_image = ToTensor()(image)
+        raw_image = self.to_tensor(image)
         image = self.transform(image)
         return image,raw_image,image_path
     # 获取文本
@@ -96,16 +107,8 @@ class CMRDateset(Dataset):
             text = str(text)
         raw_text = text
 
-        # # 到这里得到了文本字符串，下面随机取一个单词【】
-        # words = text.strip().split()  # 用空格拆
-        # # 如果为空，用一个特殊 token 或原字符串
-        # if len(words) == 0:
-        #     words = ["<UNK>"]  # 或者直接 [text]
-        # raw_text = random.choice(words) # 随机选择一个单词
-
         # tokenize分词返回一个列表，这里只有一个文本直接取元素即可
-        text = tokenize(text)[0]
-        # print(raw_text)
+        text = tokenize(text, context_length=self.context_length)[0]
         return text, raw_text
     # 获取标签
     def getLabel(self, idx):
@@ -121,29 +124,26 @@ class CMRDateset(Dataset):
     # 处理给定图文
     def getMyImage(self, image_path):
         image = Image.open(image_path).convert("RGB")
-        raw_image = ToTensor()(image)
+        raw_image = self.to_tensor(image)
         image = self.transform(image)
         return image, raw_image, image_path
     def getMyText(self, text):
         raw_text = text
-        text = tokenize(text)[0]
+        text = tokenize(text, context_length=self.context_length)[0]
         return text, raw_text
 
     # 获取一个样本
     def __getitem__(self, idx):
-        image,raw_image,image_path = self.getImage(idx)
+        image = self.getTrainImage(idx)
         text,raw_text = self.getText(idx)
         label = self.getLabel(idx)
         return  idx,image, text, label
 
 # 随机划分数据集为查询集、训练集和检索集【一部分查询，剩余检索，训练从检索集中取一部分】【5000、10000】
 def split_data(data, query_num=5000, train_num=10000, retrieval_num=None, seed=None):
-    # 设置随机种子
-    if seed is not None:
-        np.random.seed(seed)
-
     # 生成随机排列的索引，用于打乱数据集
-    random_index = np.random.permutation(range(len(data["indexs"])))
+    rng = np.random.default_rng(seed)
+    random_index = rng.permutation(len(data["indexs"]))
     # 划分索引范围
     # 查询集：前query_num个
     query_index = random_index[: query_num]
@@ -176,8 +176,6 @@ def split_data(data, query_num=5000, train_num=10000, retrieval_num=None, seed=N
 
     return data
 
-# 固定随机性
-import numpy as np
 def seed_worker(worker_id):
     worker_seed = torch.initial_seed() % 2**32
     random.seed(worker_seed)
@@ -185,20 +183,20 @@ def seed_worker(worker_id):
 
 # 加载pkl数据到CLIP
 def CMRDataLoader(dataset,batch_size,is_train,seed=None, num_workers=0):
-    # 固定随机性
-    g = torch.Generator()
+    generator = None
     if seed is not None:
-        g.manual_seed(seed)
+        generator = torch.Generator()
+        generator.manual_seed(seed)
     # 创建数据加载器
     dataloader = DataLoader(
         dataset=dataset,
         batch_size=batch_size,
         num_workers=num_workers, # 设置数据加载的线程数
-        pin_memory=True,  # 使用锁页内存，加速GPU传输
+        pin_memory=torch.cuda.is_available(),  # 使用锁页内存，加速GPU传输
         shuffle=True if is_train else False,  #  # 训练集，每个 epoch 开始时打乱数据顺序
         # 固定随机性
-        worker_init_fn = seed_worker,
-        generator = g
+        worker_init_fn=seed_worker if num_workers > 0 else None,
+        generator=generator
     )
     return dataloader
 
@@ -218,9 +216,9 @@ if __name__ == '__main__':
     # 划分查询集、检索集、训练集
     data = split_data(data, seed=0)
     # 分别创建Dataset
-    query_dataset = CMRDateset(data["query_data"], images_dir=images_dir, is_train=False)
-    retrieval_dataset = CMRDateset(data["retrieval_data"], images_dir=images_dir, is_train=False)
-    train_dataset = CMRDateset(data["train_data"], images_dir=images_dir, is_train=True)
+    query_dataset = CMRDataset(data["query_data"], images_dir=images_dir, is_train=False)
+    retrieval_dataset = CMRDataset(data["retrieval_data"], images_dir=images_dir, is_train=False)
+    train_dataset = CMRDataset(data["train_data"], images_dir=images_dir, is_train=True)
     # 分别创建Dataloader
     batch_size = 32
     query_dataloader = CMRDataLoader(query_dataset,batch_size, is_train=False)

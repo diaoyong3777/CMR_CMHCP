@@ -13,15 +13,25 @@ def get_args():
     parser.add_argument("--mode", default=None, choices=["train", "test", "eval"],help="运行模式: 训练 或 测试 或 评估")
     # 核心参数选择
     parser.add_argument("--hash_model", default=None, choices=["MLP", "DCHMT", "NEW"], help="哈希模块选择")
-    parser.add_argument("--dataset", default=None, choices=["flickr25k", "coco2017", "nuswide"],help="数据集选择")
+    parser.add_argument("--dataset", default=None, choices=["flickr25k", "coco2017", "coco2017R20k", "nuswide", "nuswideR20k"],help="数据集选择")
     parser.add_argument("--hash_dim", type=int, default=None, help="哈希码维度")
+    parser.add_argument("--clip_model_path", type=str, default=None, help="CLIP本地权重路径；不传则自动下载/使用缓存的ViT-B/32")
 
     # 训练参数
+    parser.add_argument("--train_stage", type=int, default=None, choices=[0, 1, 2, 3, 4], help="训练阶段；0表示按stages顺序执行")
     parser.add_argument("--result_dir", type=str, default=None, help="训练结果以及后续测评路径")
     parser.add_argument("--epochs", type=int, default=None, help="训练轮数")
     parser.add_argument("--validate_freq", type=float, default=None, help="验证频率")
+    parser.add_argument("--temperature", type=float, default=None, help="SupCon/InfoNCE温度系数")
+    parser.add_argument("--temperature_end", type=float, default=None, help="阶段内温度终点；不传则固定使用temperature")
+    parser.add_argument("--temperature_schedule", default=None, choices=["linear", "cosine"], help="阶段内温度变化方式")
+    parser.add_argument("--learnable_temperature", action=argparse.BooleanOptionalAction, default=None, help="是否学习SupCon/InfoNCE温度系数")
+    parser.add_argument("--temperature_lr", type=float, default=None, help="可学习温度参数的学习率")
+    parser.add_argument("--load_pretrained_model", action=argparse.BooleanOptionalAction, default=None, help="是否加载前序阶段模型")
     parser.add_argument("--initial_validate", action=argparse.BooleanOptionalAction, default=None, help="训练前执行 epoch 0 初始验证")
     parser.add_argument("--need_valid_loss", action=argparse.BooleanOptionalAction, default=None, help="记录验证集loss")
+    parser.add_argument("--mAP_mode", default=None, choices=["label", "real", "both"], help="mAP评估模式：label / real / both")
+    parser.add_argument("--supcon_similarity_type", default=None, choices=["relative", "relative_sum", "jaccard", "jaccard+1"], help="SupCon正样本权重类型")
 
     # 测试参数
     parser.add_argument("--test_model", default=None, help="测试时指定模型路径 (默认用最好的)")
@@ -68,8 +78,8 @@ if __name__ == '__main__':
             trainer.train()
             trainer.finalize()
     elif config.mode == "test":
-        config.train_stage = 3
-        config.use_real_mAP = True
+        config.train_stage = 4
+        config.mAP_mode = "real"
         # 初始化训练器
         trainer = Trainer(config)
         # 测试模型

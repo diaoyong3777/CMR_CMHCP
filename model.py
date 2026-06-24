@@ -1,6 +1,7 @@
 import numpy as np
 
 from config import Config
+import math
 import torch
 from PIL import Image
 from numpy import dtype
@@ -99,9 +100,10 @@ class MLPLayer(nn.Module):
 
 # 多标签分类器
 class MultiLabelClassifier(nn.Module):
-    def __init__(self, in_dim, out_dim,dropout):
+    def __init__(self, in_dim, out_dim, dropout, clip_model_path=None):
         super().__init__()
-        self.clip, _ = clip.load("ViT-B/32")
+        clip_name_or_path = clip_model_path or "ViT-B/32"
+        self.clip, _ = clip.load(clip_name_or_path)
         self.clip.float() # clip默认fp16,可以改为32数值更稳定,不改也能兼0.容后面的哈希模块
         self.image_adapter = nn.ModuleDict({
             'mlp': MLPLayer([512, 512, out_dim], dropout=dropout, activation='relu'),
@@ -128,6 +130,7 @@ class MultiLabelClassifier(nn.Module):
         # x = x + adapter["mlp2"](adapter["ln2"](x))
         # x = adapter["mlp3"](adapter["ln3"](x))
         x = adapter["mlp"](x)
+        # x = torch.sigmoid(x)
         return x
 
     def forward(self, image, text):
@@ -214,12 +217,33 @@ class LabelProjector(nn.Module):
 
 
 # CLIP+Hash模型
+class LogitScale(nn.Module):
+    """
+    CLIP 风格的可学习温度模块。
+    实际学习的是 log(1 / temperature)，前向返回 exp(logit_scale)。
+    """
+
+    def __init__(self, temperature=1.0):
+        super().__init__()
+        if temperature <= 0:
+            raise ValueError("temperature must be positive")
+        self.logit_scale = nn.Parameter(torch.ones([]) * math.log(1.0 / temperature))
+
+    def forward(self):
+        return self.logit_scale.exp()
+
+
 class CMRModel(nn.Module):
     def __init__(self,config):
         super(CMRModel,self).__init__()
         self.config = config
-        self.MultiLabelClassifier = MultiLabelClassifier(512, config.label_dim, config.dropout)
+        self.MultiLabelClassifier = MultiLabelClassifier(512, config.label_dim, config.dropout, config.clip_model_path)
         self.LabelProjector = LabelProjector(config)
+        self.LogitScale = LogitScale(config.temperature)
+
+    def _project_class_logits(self, class_logits):
+        class_prob = torch.sigmoid(class_logits)
+        return self.LabelProjector(class_prob)
 
     # 图片哈希码
     def encode_image(self, image):

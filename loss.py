@@ -47,22 +47,69 @@ class InfoNCELoss(nn.Module):
 # 监督对比损失（Supervised Contrastive Loss, SupCon）
 class SupConLoss(nn.Module):
     """
-    监督对比损失（SupCon）
+    监督对比损失（SupCon），支持不同的多标签语义相似度。
+
+    Args:
+        temperature: 温度系数
+        similarity_type:
+            - 'relative': 共享至少一个标签即为正样本，权重为1（默认，保持原始行为）
+            - 'relative_sum': relative 的分子求和版本，把正样本集合当成一个整体
+            - 'jaccard' : 使用 Jaccard 相似度作为正样本权重
+            - 'jaccard+1': 正样本权重为 1 + Jaccard，负样本仍为0
+
     数学公式：
-        对于样本 i，其正样本集合为：P(i) = { j | y_j = y_i, j ≠ i }
-        L_i = - 1/|P(i)| * Σ_{j∈P(i)} log [ exp(sim(z_i, z_j)/τ) / Σ_{k≠i} exp(sim(z_i, z_k)/τ) ]
+        对于样本 i，其正样本权重为 w_ij：
+            relative: w_ij = 1(|y_i ∩ y_j| > 0)
+            jaccard : w_ij = |y_i ∩ y_j| / |y_i ∪ y_j|
+            jaccard+1: w_ij = 1 + Jaccard(y_i, y_j), if |y_i ∩ y_j| > 0 else 0
+
+        L_i = - 1/Σ_j w_ij * Σ_j w_ij * log [ exp(sim(z_i, z_j)/τ) / Σ_{k≠i} exp(sim(z_i, z_k)/τ) ]
         L = 1/N * Σ_i L_i
     """
 
-    def __init__(self, temperature=1.0):
+    def __init__(self, temperature=1.0, similarity_type="relative"):
         super().__init__()
+        if similarity_type not in ["relative", "relative_sum", "jaccard", "jaccard+1"]:
+            raise ValueError("similarity_type must be 'relative', 'relative_sum', 'jaccard', or 'jaccard+1'")
         self.tau = temperature
+        self.similarity_type = similarity_type
+
+    def _compute_semantic_weight(self, labels):
+        """
+        根据多标签计算正样本权重矩阵。
+
+        Args:
+            labels: 多热标签 [N, C]
+        """
+        labels = labels.float()
+        intersection = torch.matmul(labels, labels.t())  # [N, N]
+
+        if self.similarity_type in ["relative", "relative_sum"]:
+            # 共享至少一个标签，就认为语义相关。
+            weight = (intersection > 0).float()
+        elif self.similarity_type in ["jaccard", "jaccard+1"]:
+            label_sum = labels.sum(dim=1)
+            union = label_sum.unsqueeze(1) + label_sum.unsqueeze(0) - intersection
+            jaccard = torch.where(
+                union > 0,
+                intersection / union,
+                torch.zeros_like(intersection)
+            )
+            if self.similarity_type == "jaccard":
+                weight = jaccard
+            else:
+                # 只给正样本加1，负样本保持0，避免把无关样本加入正样本集合。
+                weight = torch.where(intersection > 0, jaccard + 1.0, torch.zeros_like(jaccard))
+
+        # 自己和自己不参与 SupCon 的正样本集合。
+        weight.fill_diagonal_(0)
+        return weight
 
     def forward(self, features, labels):
         """
         Args:
             features: 特征向量 [N, D]
-            labels: 类别标签 [N]
+            labels: 多热标签 [N, C]
         """
         # 批量大小为0【一般不会出现】
         if features.shape[0] == 0:
@@ -78,29 +125,122 @@ class SupConLoss(nn.Module):
         N = labels.shape[0]
         device = labels.device
 
-        # 构造正样本掩码：mask[i, j] = 1 if y_i == y_j and i != j
-        mask = torch.matmul(labels.float(), labels.float().t()) > 0 # labels: [N, C], multi-hot # mask: [N, N]
-        mask = mask.float() # 转为float用于后续计算
-        mask.fill_diagonal_(0) # 对角线[i, i]表示"自己和自己"，需要排除
+        # 构造正样本权重：relative为0/1，jaccard为连续权重。
+        weight = self._compute_semantic_weight(labels)  # [N, N]
 
         # 求分母：对所有 k ≠ i
         sim = sim - sim.max(dim=1, keepdim=True)[0]  # ⭐ 防止 exp overflow【计算时相当于分子分母会同时减，结果等价】
         logits_exp = torch.exp(sim) * (1 - torch.eye(N, device=device)) # 计算所有样本的exp(相似度), 排除自身：对角线置0 【eye单位矩阵】
         denom = logits_exp.sum(dim=1, keepdim=True)  # [N, 1] # 求和：对每行求和，得到除自己的所有样本的exp(相似度)之和
+        weight_sum = weight.sum(dim=1)
+
+        if self.similarity_type == "relative_sum":
+            # 分子求和版本：把所有正样本的 exp(sim) 合成一个正样本集合概率。
+            # 与默认 SupCon 相比，它会把更大梯度分给当前更相似的正样本。
+            pos_exp = (logits_exp * weight).sum(dim=1)
+            loss_per_sample = -(torch.log(pos_exp + 1e-12) - torch.log(denom.squeeze(1) + 1e-12))
+            mask_has_pos = (weight_sum > 0).float()
+            return (loss_per_sample * mask_has_pos).sum() / (mask_has_pos.sum() + 1e-12)
 
         # 计算损失
         # sim(i,j) - log(分母_i) # 这等于 log[exp(sim(i,j))/分母_i]【批量为1分母为0, 1e-12防止log 0】
         log_prob = sim - torch.log(denom + 1e-12)
-        # mask * log_prob：只取正样本位置的值，负样本位置为0
+        # weight * log_prob：只取正样本位置的值，Jaccard模式下标签越重合权重越大
         # .sum(dim=1)：对每行求和，得到每个样本所有正样本的log_prob之和
-        # mask.sum(dim=1)：每行的正样本数量|P(i)|, 相除：得到平均log概率【# 没有正样本|P(i)|=0 , 1e-12防止除0】
-        mean_log_prob_pos = (mask * log_prob).sum(dim=1) / (mask.sum(dim=1) + 1e-12)
+        # weight.sum(dim=1)：每行正样本权重之和，relative模式下等价于正样本数量|P(i)|
+        mean_log_prob_pos = (weight * log_prob).sum(dim=1) / (weight_sum + 1e-12)
 
-        # 损失：对 batch 取平均
-        loss = -mean_log_prob_pos.mean()
+        # 只对有正样本的 anchor 求平均，避免无正样本样本把loss人为压低。
+        mask_has_pos = (weight_sum > 0).float()
+        loss = -(mean_log_prob_pos * mask_has_pos).sum() / (mask_has_pos.sum() + 1e-12)
         return loss
 
+
+class PairwiseCosineMarginLoss(nn.Module):
+    """
+    简单的成对余弦 margin loss：
+    - 正样本相似度低于 pos_margin 时才拉近，越远梯度越大。
+    - 负样本相似度高于 neg_margin 时才推远，越近梯度越大。
+    """
+
+    def __init__(self, pos_margin=1, neg_margin=-1, neg_weight=1.0):
+        super().__init__()
+        self.pos_margin = pos_margin
+        self.neg_margin = neg_margin
+        self.neg_weight = neg_weight
+
+    def forward(self, features, labels):
+        if features.shape[0] == 0:
+            return torch.tensor(0.0, device=features.device)
+
+        z = F.normalize(features, dim=1)
+        sim = torch.matmul(z, z.t())
+
+        labels = labels.float()
+        overlap = torch.matmul(labels, labels.t())
+
+        N = labels.shape[0]
+        eye = torch.eye(N, device=labels.device, dtype=torch.bool)
+        pos_mask = (overlap > 0) & ~eye
+        neg_mask = (overlap == 0) & ~eye
+
+        # 正样本只在不够近时产生梯度，负样本只在太近时产生梯度。
+        pos_loss_matrix = F.relu(self.pos_margin - sim).pow(2)
+        neg_loss_matrix = F.relu(sim - self.neg_margin).pow(2)
+
+        pos_loss = pos_loss_matrix[pos_mask].mean() if pos_mask.any() else sim.new_tensor(0.0)
+        neg_loss = neg_loss_matrix[neg_mask].mean() if neg_mask.any() else sim.new_tensor(0.0)
+
+        return pos_loss + self.neg_weight * neg_loss
+
 # 量化损失
+class HardPositiveSupConLoss(nn.Module):
+    """
+    保留 SupCon 的 softmax 框架，但把额外目标概率优先补给更远的正样本。
+    目标：正样本只拉近，且越远拉力越大；负样本仍通过 softmax 分母被推远。
+    """
+
+    def __init__(self, temperature=1.0, pos_margin=0.7):
+        super().__init__()
+        self.tau = temperature
+        self.pos_margin = pos_margin
+
+    def forward(self, features, labels):
+        if features.shape[0] == 0:
+            return torch.tensor(0.0, device=features.device)
+
+        z = F.normalize(features, dim=1)
+        sim = torch.matmul(z, z.t())
+        logits = sim / self.tau
+
+        labels = labels.float()
+        overlap = torch.matmul(labels, labels.t())
+
+        N = labels.shape[0]
+        eye = torch.eye(N, device=labels.device, dtype=torch.bool)
+        pos_mask = (overlap > 0) & ~eye
+
+        logits = logits.masked_fill(eye, -1e9)
+        prob = torch.softmax(logits, dim=1)
+        log_prob = torch.log_softmax(logits, dim=1)
+
+        pos_weight = pos_mask.float()
+        pos_prob = (prob.detach() * pos_weight).sum(dim=1, keepdim=True)
+        remain = 1.0 - pos_prob
+
+        # 困难度只作为目标分布使用，不让它自身反传，避免目标追着特征一起动。
+        hardness = F.relu(self.pos_margin - sim.detach()).pow(2) * pos_weight
+        hard_dist = hardness / (hardness.sum(dim=1, keepdim=True) + 1e-12)
+
+        target = prob.detach() * pos_weight + remain * hard_dist
+        loss_per_sample = -(target * log_prob).sum(dim=1)
+
+        valid = pos_mask.any(dim=1)
+        if not valid.any():
+            return sim.new_tensor(0.0)
+        return loss_per_sample[valid].mean()
+
+
 class QuantizationLoss(nn.Module):
     """
     Quantization Loss (Flexible Version)
@@ -123,7 +263,7 @@ class QuantizationLoss(nn.Module):
         reduction: 归约方式
     """
 
-    def __init__(self, mode='l2', q_fn=None, reduction='batch_mean'):
+    def __init__(self, mode='l2', q_fn=None, reduction='mean'):
         super().__init__()
 
         if mode not in ['l1', 'l2']:
@@ -314,11 +454,12 @@ class PairwiseNLLLoss(nn.Module):
             )
 
         # -------- 4. Cosine --------
+        # 对 multi-hot 标签来说，原始 cosine 已经在 [0,1]
         elif self.similarity_type == 'cosine':
             a = F.normalize(labels_x.float(), dim=1)
             b = F.normalize(labels_y.float(), dim=1)
 
-            return (a @ b.T + 1) / 2
+            return a @ b.T
 
         else:
             raise ValueError(f"Unknown similarity_type: {self.similarity_type}")
@@ -458,7 +599,7 @@ class BCELoss(nn.Module):
 
     def __init__(self,
                  reduction='mean',
-                 pos_weight= torch.ones(80).to('cuda') * 10,          # 👉 手动设置正样本权重
+                 pos_weight=None,
                  dynamic_pos_weight=False  # 👉 是否根据 batch 自动计算
                  ):
         super().__init__()
@@ -470,6 +611,8 @@ class BCELoss(nn.Module):
 
         # register_buffer：保证在 cuda / cpu 自动同步
         if pos_weight is not None:
+            if not torch.is_tensor(pos_weight):
+                pos_weight = torch.tensor(pos_weight, dtype=torch.float)
             self.register_buffer('pos_weight', pos_weight)
         else:
             self.pos_weight = None
@@ -492,6 +635,8 @@ class BCELoss(nn.Module):
             pos_weight = neg / (pos + 1e-6)       # [C]
         else:
             pos_weight = self.pos_weight
+            if pos_weight is not None:
+                pos_weight = pos_weight.to(device=target.device, dtype=feature.dtype)
 
         # ===== 2. element-wise BCE (stable) =====
         loss = F.binary_cross_entropy_with_logits(
@@ -531,6 +676,11 @@ if __name__ == '__main__':
     # 计算损失
     loss_info = InfoNCELoss()(features, features)
     loss_supcon = SupConLoss()(features, labels)
+    loss_supcon_jaccard = SupConLoss(similarity_type="jaccard")(features, labels)
+    try:
+        SupConLoss(similarity_type="binary")
+    except ValueError as e:
+        invalid_supcon_msg = str(e)
     loss_quant = QuantizationLoss()(features)
     loss_euclidean = EuclideanLoss()(features, features)
     loss_se = SupervisedEuclideanLoss(margin=1.0)(features, labels)
@@ -542,6 +692,8 @@ if __name__ == '__main__':
 
     print(f"InfoNCE Loss: {loss_info.item()}") # \ln(\frac{e}{2+e}) = 0.5514447689056396
     print(f"SupCon Loss: {loss_supcon.item()}") # -2\ln(\frac{1}{2}) / 3 = 0.4620981216430664
+    print(f"SupCon Loss (Jaccard): {loss_supcon_jaccard.item()}") # 使用 Jaccard 相似度加权
+    print(f"SupCon invalid similarity_type check: {invalid_supcon_msg}")
     print(f"Quantization Loss: {loss_quant.item()}") # 2 / 3 = 0.6666666865348816
     print(f"Euclidean Loss: {loss_euclidean.item()}") # 0
     print(f"Supervised Euclidean Loss: {loss_se.item()}") # 2 / 3 = 0.6666666269302368

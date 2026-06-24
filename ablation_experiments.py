@@ -1,43 +1,86 @@
-# 消融实验 - Stage 4 NUSWIDE（冻结 CLIP / 冻结 adapter+projector / 全参数）
-from math import sqrt
-
+# 消融实验
 from config import Config
 from trainer import Trainer
 import datetime
 import os
 import time
 import torch
-import numpy as np
+from copy import deepcopy
 from glob import glob
 
-ROOT = "results/ablation_results/pk"
-DELETE_PTH_AFTER_EXP = False
+# ROOT = "results/ablation_results/pk"
+# DELETE_PTH_AFTER_EXP = 0
+
+# ROOT = "results/ablation_results/fast"
+ROOT = "results/ablation_results/final"
+DELETE_PTH_AFTER_EXP = 0
 
 
 BASE = dict(
-    temperature = 1,
-    loss_weights = [1,0.1,0],  # 损失权重[w_supcon,w_infonce,w_quant]
+    seed = 0,
+    loss_weights=[1, 0, 0.1],  # 损失权重[w_supcon,w_infonce,w_quant]
+    # supcon_similarity_type="relative",  # SupCon正样本权重：relative, relative_sum, jaccard, jaccard+1
+    hash_dim_list=[16],
+    temperature_end = None,
+    learnable_temperature = False,
+    temperature_lr = 0,
+    quant_mode = 'l2',
     stages = {
-    1: dict(enable=True, load_pretrained_model=False, epochs=5, validate_freq=1, adapter_lr=1e-3, batch_size=128,
-            warmup_proportion=0.02, b2=0.99),
-    3: dict(enable=False, load_pretrained_model=True, epochs=5, validate_freq=1, LabelProjector_lr=1e-3,
-            use_real_mAP=False, batch_size=128, warmup_proportion=0.02, b2=0.99),
-    4: dict(enable=True, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=0,
-            LabelProjector_lr=0, use_real_mAP=True, batch_size=128, warmup_proportion=0.2, b2=0.99),
-})
+    1: dict(enable=1, load_pretrained_model=False, epochs=5, validate_freq=1, adapter_lr=1e-3,batch_size=64,warmup_proportion=0.02, b2=0.99),
+    2: dict(enable=1, load_pretrained_model=True, epochs=5, validate_freq=1,clip_lr=1e-5, adapter_lr=1e-5,batch_size=64, warmup_proportion=0.02, b2=0.99),
+    3: dict(enable=1, load_pretrained_model=True, epochs=5, validate_freq=1, LabelProjector_lr=1e-1,mAP_mode="both",batch_size=64, warmup_proportion=0.02, b2=0.99,temperature=0.7),
+    4: dict(
+        enable=1,
+        load_pretrained_model=True,
+        epochs=5,
+        validate_freq=1,
+        clip_lr=0,
+        adapter_lr=0,
+        LabelProjector_lr=1e-1,
+        mAP_mode="real",
+        batch_size=64,
+        warmup_proportion=0.02,
+        b2=0.99,
+        initial_validate=0,
+        temperature=0.7,
+    ),
+    },
+    # pretrained_model_paths = {
+    #     2: f"results/ablation_results/pk/coco2017R20k_16bit/classifier_best_model.pth",
+    #     3: f"results/ablation_results/pk/coco2017R20k_16bit/projector_best_model.pth",
+    # }
+)
+
 
 
 EXPS = [
-    # ===== 只训 CLIP =====
-    dict(name="flickr_16bit", dataset="flickr25k", hash_dim_list=[16,32,64]),
-    # dict(name="nuswide_16bit", dataset="nuswide", hash_dim_list=[16,32,64]),
-    # dict(name="coco_16bit", dataset="coco2017", hash_dim_list=[16,32,64]),
-    # dict(name="flickr_32bit", dataset="flickr25k", hash_dim_list=[32]),
-    # dict(name="nuswide_32bit", dataset="nuswide", hash_dim_list=[32]),
-    # dict(name="coco_32bit", dataset="coco2017", hash_dim_list=[32]),
-    # dict(name="flickr_64bit", dataset="flickr25k", hash_dim_list=[64]),
-    # dict(name="nuswide_64bit", dataset="nuswide", hash_dim_list=[64]),
-    # dict(name="coco_64bit", dataset="coco2017", hash_dim_list=[64]),
+    # dict(name="flickr25k_16bit", dataset="flickr25k", hash_dim_list=[16], ),
+    # dict(name="nuswide_16bit", dataset="nuswide", hash_dim_list=[16], ),
+    # dict(name="coco2017_16bit", dataset="coco2017", hash_dim_list=[16], ),
+    dict(name="flickr25k_64bit", dataset="flickr25k", hash_dim_list=[64],),
+    # dict(name="nuswide_64bit", dataset="nuswide", hash_dim_list=[64], ),
+    # dict(name="coco2017_64bit", dataset="coco2017", hash_dim_list=[64], ),
+    # dict(name="flickr25k_32bit", dataset="flickr25k", hash_dim_list=[32], pretrained_model_paths={2: f"{ROOT}/flickr25k_16bit/classifier_best_model.pth",},),
+    # dict(name="nuswide_32bit", dataset="nuswide", hash_dim_list=[32], pretrained_model_paths={2: f"{ROOT}/nuswide_16bit/classifier_best_model.pth",},),
+    # dict(name="coco2017_32bit", dataset="coco2017", hash_dim_list=[32], pretrained_model_paths={2: f"{ROOT}/coco2017_16bit/classifier_best_model.pth",},),
+    # dict(name="flickr25k_64bit", dataset="flickr25k", hash_dim_list=[64], pretrained_model_paths={2: f"{ROOT}/flickr25k_16bit/classifier_best_model.pth",},),
+    # dict(name="nuswide_64bit", dataset="nuswide", hash_dim_list=[64], pretrained_model_paths={2: f"{ROOT}/nuswide_16bit/classifier_best_model.pth",},),
+    # dict(name="coco2017_64bit", dataset="coco2017", hash_dim_list=[64], pretrained_model_paths={2: f"{ROOT}/coco2017_16bit/classifier_best_model.pth",},),
+
+
+
+    # dict(name="c1e-1", dataset="coco2017R20k", hash_dim_list=[16], clip_lr=1e-1, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-2", dataset="coco2017R20k", hash_dim_list=[16], clip_lr=1e-2, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-3", dataset="coco2017R20k", hash_dim_list=[16], clip_lr=1e-3, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-4", dataset="coco2017R20k", hash_dim_list=[16], clip_lr=1e-4, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-5", dataset="coco2017R20k", hash_dim_list=[16], clip_lr=1e-5, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-6", dataset="nuswideR20k", hash_dim_list=[16], clip_lr=1e-6, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-7", dataset="nuswideR20k", hash_dim_list=[16], clip_lr=1e-7, adapter_lr=0,LabelProjector_lr=0),
+    # dict(name="c1e-8", dataset="nuswideR20k", hash_dim_list=[16], clip_lr=1e-8, adapter_lr=0,LabelProjector_lr=0),
+
+
+    # dict(name="a1e-2p1e-2", dataset="coco2017R20k", hash_dim_list=[16], clip_lr=1e-7, adapter_lr=1e-2,LabelProjector_lr=1e-2),
+
 
 ]
 
@@ -53,7 +96,7 @@ def delete_pth_files(exp_dir):
 
 for i, exp_config in enumerate(EXPS):
     name = exp_config.pop("name")
-    config_dict = {**BASE, **exp_config}
+    config_dict = {**deepcopy(BASE), **exp_config}
 
     print("\n" + "=" * 60)
     print(f"实验: {name} [{i + 1}/{len(EXPS)}]")

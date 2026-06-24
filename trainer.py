@@ -2,9 +2,9 @@ import numpy as np
 import torchvision.transforms
 import random
 
-from load_data_to_clip import CMRDateset, CMRDataLoader, split_data
+from load_data_to_clip import CMRDataset, CMRDataLoader, split_data
 from model import CMRModel
-from loss import InfoNCELoss, QuantizationLoss, SupConLoss, EuclideanLoss, SupervisedEuclideanLoss, PairwiseNLLLoss, BCELoss
+from loss import InfoNCELoss, QuantizationLoss, SupConLoss, PairwiseCosineMarginLoss, HardPositiveSupConLoss, EuclideanLoss, SupervisedEuclideanLoss, PairwiseNLLLoss, BCELoss
 from evaluation_metric import evaluate_map, save_eval_data
 
 import datetime
@@ -123,6 +123,12 @@ class Trainer:
         self.best_epoch = {d: 0 for d in self.config.hash_dim_list}
         self.map_i2t_list = {d: [] for d in self.config.hash_dim_list}
         self.map_t2i_list = {d: [] for d in self.config.hash_dim_list}
+        self.label_map_i2t_list = {d: [] for d in self.config.hash_dim_list}
+        self.label_map_t2i_list = {d: [] for d in self.config.hash_dim_list}
+        self.best_label_avg_map = {d: 0 for d in self.config.hash_dim_list}
+        self.best_label_epoch = {d: 0 for d in self.config.hash_dim_list}
+        self.best_label_overall_avg_map = 0
+        self.best_label_overall_epoch = 0
         self.best_overall_avg_map = 0
         self.best_overall_epoch = 0
         self.train_epoch_list = []
@@ -132,6 +138,9 @@ class Trainer:
         self.clip_lr_list = []
         self.adapter_lr_list = []
         self.LabelProjector_lr_list = []
+        self.LogitScale_lr_list = []
+        self.temperature_progress = 0.0
+        self.epoch_temperature_trace = []
         self.best_acc_epoch = 0
         self.best_sample_acc_img = 0
         self.best_sample_acc_txt = 0
@@ -174,7 +183,7 @@ class Trainer:
             "captions": [data["captions"][i] for i in range(3)],
             "labels": [data["labels"][i] for i in range(3)]
         }
-        monitor_dataset = CMRDateset(monitor_data, images_dir=images_dir, is_train=False)
+        monitor_dataset = CMRDataset(monitor_data, images_dir=images_dir, is_train=False)
         self.monitor_dataloader = CMRDataLoader(monitor_dataset, batch_size, is_train=False, num_workers=0)
 
         # 划分查询集、检索集、训练集
@@ -185,14 +194,14 @@ class Trainer:
         logging.info(f"retrieval_data: {len(data['retrieval_data']['indexs'])}")
         logging.info(f'第一个训练样本: {data["train_data"]["captions"][0]}')
         # 分别创建Dataset
-        query_dataset = CMRDateset(data["query_data"], images_dir=images_dir, is_train=False)
-        retrieval_dataset = CMRDateset(data["retrieval_data"], images_dir=images_dir, is_train=False)
-        train_dataset = CMRDateset(data["train_data"], images_dir=images_dir, is_train=True)
+        query_dataset = CMRDataset(data["query_data"], images_dir=images_dir, is_train=False)
+        retrieval_dataset = CMRDataset(data["retrieval_data"], images_dir=images_dir, is_train=False)
+        train_dataset = CMRDataset(data["train_data"], images_dir=images_dir, is_train=True)
         # 分别创建Dataloader
         num_workers = self.config.num_workers
         query_dataloader = CMRDataLoader(query_dataset, batch_size, is_train=False, num_workers=num_workers)
         retrieval_dataloader = CMRDataLoader(retrieval_dataset, batch_size, is_train=False, num_workers=num_workers)
-        train_dataloader = CMRDataLoader(train_dataset, batch_size, is_train=True, num_workers=num_workers)
+        train_dataloader = CMRDataLoader(train_dataset, batch_size, is_train=True, seed=self.config.seed, num_workers=num_workers)
         return query_dataloader, retrieval_dataloader, train_dataloader
 
     # 加载模型
@@ -272,40 +281,37 @@ class Trainer:
             ]
 
         elif self.config.train_stage == 4:
-            for p in self.model.parameters():
-                p.requires_grad = True
-            # for p in self.model.MultiLabelClassifier.clip.parameters():
-            #     p.requires_grad = False
-            # # ⚠️ 改为：只解冻 CLIP 的高层及投影层，冻结底层
-            # # 定义需要解冻的关键词列表（根据 ViT-B/32 的命名）
-            # unfreeze_keywords = [
-            #     "visual.proj",  # 视觉投影层
-            #     "text_projection",  # 文本投影层
-            #     "ln_final",  # 最后一层的 LayerNorm
-            #     "resblocks.11",  # 最后一个 Transformer block
-            #     "resblocks.10",  # 可选：再多解冻一层，增强拟合能力
-            #     # 如果效果还不够，可以继续加 "resblocks.9"，但一般11+10足够
-            # ]
-            # clip_params = []
-            # # 遍历 CLIP 模型里所有参数
-            # for name, param in self.model.MultiLabelClassifier.clip.named_parameters():
-            #     if any(k in name for k in unfreeze_keywords):
-            #         param.requires_grad = True
-            #         clip_params.append(param)
-            #     else:
-            #         param.requires_grad = False
-
+            # 第 4 阶段沿用 stage 3 的调度方式，仍然交给 Adam 的 cosine 学习率策略。
+            clip_params = list(self.model.MultiLabelClassifier.clip.parameters())
+            for p in clip_params:
+                p.requires_grad = self.config.clip_lr != 0
+            for p in adapter_params:
+                p.requires_grad = self.config.adapter_lr != 0
+            for p in self.model.LabelProjector.parameters():
+                p.requires_grad = self.config.LabelProjector_lr != 0
             param_groups +=[
-                {'params': self.model.MultiLabelClassifier.clip.parameters(), 'lr': self.config.clip_lr, 'name': 'clip'},  # CLIP微调层
-                {'params': adapter_params, 'lr': self.config.adapter_lr, 'name': 'adapter'},  # 哈希层
+                {'params': clip_params, 'lr': self.config.clip_lr, 'name': 'clip'},
+                {'params': adapter_params, 'lr': self.config.adapter_lr, 'name': 'adapter'},
                 {'params': self.model.LabelProjector.parameters(), 'lr': self.config.LabelProjector_lr, 'name': 'LabelProjector'},# label_mlp
             ]
 
+        logit_scale_params = list(self.model.LogitScale.parameters())
+        for p in logit_scale_params:
+            p.requires_grad = False
+        if self.config.learnable_temperature and self.config.train_stage in {3, 4}:
+            for p in logit_scale_params:
+                p.requires_grad = True
+            param_groups += [{
+                'params': logit_scale_params,
+                'lr': self.config.temperature_lr,
+                'name': 'LogitScale',
+            }]
+
         self.optimizer = BertAdam(
             param_groups, # 要调节的参数组
-            warmup= self.config.warmup_proportion,  # warmup比例
-            schedule='warmup_cosine',  # 学习率调度策略：cosine衰减
-            b1=0.9, b2=self.config.b2, e=1e-6,  # Adam超参数
+            warmup=self.config.warmup_proportion,  # warmup比例
+            schedule='warmup_cosine',  # stage4 也改回和 stage3 一样的 cosine 调度
+            b1=0.9, b2=self.config.b2, e=1e-8,  # Adam超参数
             t_total=len(self.train_dataloader) * self.config.epochs,  # 总训练步数
             # weight_decay=0.01, #self.config.weight_decay,  # 权重衰减
             # max_grad_norm=1.0  # 梯度裁剪阈值
@@ -389,19 +395,48 @@ class Trainer:
 
         # 总损失
         [w_supcon,w_infonce,w_quant] = self.config.loss_weights
-        temperature = self.config.temperature
+        use_learnable_temperature = self.config.learnable_temperature and self.config.train_stage in {3, 4}
+        if use_learnable_temperature:
+            logit_scale = self.model.LogitScale()
+            temperature = 1.0 / logit_scale
+            loss_dict["temperature"] = temperature
+            loss_dict["logit_scale"] = logit_scale
+        else:
+            temperature = self.config.temperature
+            if self.config.temperature_end is not None and self.config.train_stage in {3, 4}:
+                if self.config.temperature <= 0 or self.config.temperature_end <= 0:
+                    raise ValueError("temperature and temperature_end must be positive")
+                if self.config.temperature_schedule not in ["linear", "cosine"]:
+                    raise ValueError("temperature_schedule must be 'linear' or 'cosine'")
+
+                progress = min(max(float(self.temperature_progress), 0.0), 1.0)
+                if self.config.temperature_schedule == "cosine":
+                    progress = 0.5 * (1.0 - math.cos(math.pi * progress))
+                temperature = self.config.temperature + (self.config.temperature_end - self.config.temperature) * progress
+                loss_dict["temperature"] = torch.tensor(temperature, device=self.device)
         mode = self.config.quant_mode
+        supcon_similarity_type = self.config.supcon_similarity_type
         if self.config.train_stage == 1:
             images = output_dict["image_class"]
             texts = output_dict["text_class"]
             w_text = self.config.w_text
-            loss = 1*EuclideanLoss()(images,labels) + w_text*EuclideanLoss()(texts,labels)
+            # 临时恢复旧逻辑：adapter 输出直接按 0/1 语义向量回归。
+            loss_img = ((images - labels.float()) ** 2).mean()
+            loss_txt = ((texts - labels.float()) ** 2).mean()
+            loss = loss_img + w_text * loss_txt
+            loss_dict["image_mse_loss"] = loss_img
+            loss_dict["text_mse_loss"] = loss_txt
 
         elif self.config.train_stage == 2:
             images = output_dict["image_class"]
             texts = output_dict["text_class"]
             w_text = self.config.w_text
-            loss = 1 * EuclideanLoss()(images, labels) + w_text * EuclideanLoss()(texts, labels)
+            # 临时恢复旧逻辑：adapter 输出直接按 0/1 语义向量回归。
+            loss_img = ((images - labels.float()) ** 2).mean()
+            loss_txt = ((texts - labels.float()) ** 2).mean()
+            loss = loss_img + w_text * loss_txt
+            loss_dict["image_mse_loss"] = loss_img
+            loss_dict["text_mse_loss"] = loss_txt
             # # 约束
             # for d in self.config.hash_dim_list:
             #     images = output_dict["image_hash"][d]
@@ -422,7 +457,9 @@ class Trainer:
 
                 # loss += 5 * PairwiseNLLLoss(similarity_type='relative')(self.lhbuf[d], self.lbuf, labels_hash, labels)
 
-                loss_supcon = SupConLoss(temperature=temperature)(labels_hash, labels)
+                # loss_supcon = SupConLoss(temperature=temperature,similarity_type=supcon_similarity_type,)(labels_hash, labels)
+                # loss_supcon = PairwiseCosineMarginLoss()(labels_hash, labels)
+                loss_supcon = HardPositiveSupConLoss(temperature=temperature)(labels_hash, labels)
                 loss_infonce = InfoNCELoss(temperature=temperature)(labels_hash, labels_hash)
                 loss_quant = QuantizationLoss(mode=mode)(labels_hash)
                 loss += w_supcon * loss_supcon + w_infonce * loss_infonce + w_quant * loss_quant
@@ -458,13 +495,16 @@ class Trainer:
 
                 features = torch.cat([images, texts], dim=0)  # [2N, D]
                 labels_concat = torch.cat([labels, labels], dim=0)  # [2N, C]
-                loss_supcon = SupConLoss(temperature=temperature)(features, labels_concat)
+                # loss_supcon = SupConLoss(temperature=temperature,similarity_type=supcon_similarity_type,)(features, labels_concat)
+                # loss_supcon = PairwiseCosineMarginLoss()(features, labels_concat)
+                loss_supcon = HardPositiveSupConLoss(temperature=temperature)(features, labels_concat)
                 loss_infonce = InfoNCELoss(temperature=temperature)(images, texts)
                 loss_quant = QuantizationLoss(mode=mode)(images) + QuantizationLoss(mode=mode)(texts)
+                # bincode = torch.sign(images + texts)
+                # loss_quant = QuantizationLoss(mode=mode)(images,bincode) + QuantizationLoss(mode=mode)(texts,bincode)
                 loss += w_supcon * loss_supcon + w_infonce * loss_infonce + w_quant * loss_quant
 
-                # bincode = torch.sign(images + texts)
-                # loss_quant = QuantizationLoss()(images,bincode) + QuantizationLoss()(texts,bincode)
+
                 # if d == self.config.collab_dim:
                 #     loss += 5*(w_supcon*loss_supcon + w_infonce*loss_infonce + w_quant*loss_quant)
                 # else:
@@ -483,6 +523,11 @@ class Trainer:
         loss_dict["total_loss"] = loss
 
         return loss_dict
+
+    def _predict_class(self, logits):
+        # MSE 旧逻辑下，分类输出按 0/1 语义向量解释。
+        threshold = 0.5
+        return (logits > threshold).float()
 
     def _get_fractional_validation_schedule(self, num_batches, validate_freq, epoch):
         """Return batch checkpoints for validate_freq values smaller than one epoch."""
@@ -509,7 +554,11 @@ class Trainer:
     def train_one_epoch(self,epoch, validation_schedule=None):
         # 训练模式
         self.model.train()
+        if self.config.train_stage == 4 and self.config.adapter_lr == 0:
+            # Adapter 不训练时固定 dropout/BN 行为；adapter_lr>0 时保持 train 模式。
+            self.model.MultiLabelClassifier.eval()
         validation_schedule = validation_schedule or {}
+        self.epoch_temperature_trace = []
         # 初始化损失
         epoch_loss = {}
         # 初始化准确率
@@ -525,12 +574,18 @@ class Trainer:
             images = images.to(self.device)
             texts = texts.to(self.device)
             labels = labels.to(self.device)
+            if (self.config.temperature_end is not None
+                    and not self.config.learnable_temperature
+                    and self.config.train_stage in {3, 4}):
+                total_steps = self.config.epochs * len(self.train_dataloader)
+                global_step = (epoch - 1) * len(self.train_dataloader) + step
+                self.temperature_progress = global_step / max(total_steps - 1, 1)
             # 前向传播
             output_dict = self.model(images, texts, labels)
             # # 计算 accuracy
             with torch.no_grad():
-                img_pred = (output_dict["image_class"] > 0.5).float()
-                txt_pred = (output_dict["text_class"] > 0.5).float()
+                img_pred = self._predict_class(output_dict["image_class"])
+                txt_pred = self._predict_class(output_dict["text_class"])
                 # ===== bit accuracy =====
                 bit_correct_img += (img_pred == labels).sum().item()
                 bit_correct_txt += (txt_pred == labels).sum().item()
@@ -557,6 +612,15 @@ class Trainer:
             loss_dict["total_loss"].backward()  # 计算梯度
             self.optimizer.step()  # 更新参数
             # 累积 epoch loss（detach，避免显存泄漏）【把 Tensor 从计算图中“摘”下来，只保留数值，不再参与反向传播。】
+            if self.config.learnable_temperature and self.config.train_stage in {3, 4}:
+                with torch.no_grad():
+                    max_logit_scale = math.log(1.0 / 0.7)
+                    self.model.LogitScale.logit_scale.clamp_(max=max_logit_scale)
+                # 记录该 batch 更新后的实际 tp，用来观察可学习温度的变化轨迹。
+                tp_before_step = loss_dict["temperature"].detach().item()
+                tp_after_step = 1.0 / self.model.LogitScale().detach().item()
+                self.epoch_temperature_trace.append(tp_after_step)
+
             for k, v in loss_dict.items():
 
                 if k not in epoch_loss:
@@ -573,6 +637,8 @@ class Trainer:
                 )
                 self.validate()
                 self.model.train()
+                if self.config.train_stage == 4 and self.config.adapter_lr == 0:
+                    self.model.MultiLabelClassifier.eval()
                 self.epoch = epoch
 
         # 打印数据流
@@ -617,6 +683,18 @@ class Trainer:
         self.train_epoch_list.append(epoch)
         self.train_loss_list.append(avg_loss)
         logging.info(f"Epoch {epoch} train average loss: {avg_loss['total_loss']:.4f}")
+        if self.config.learnable_temperature and self.config.train_stage in {3, 4} and self.epoch_temperature_trace:
+            tp_values = self.epoch_temperature_trace
+            logging.info(
+                f"[tp_trace] epoch={epoch} "
+                f"start={tp_values[0]:.6f} "
+                f"end={tp_values[-1]:.6f} "
+                f"min={min(tp_values):.6f} "
+                f"max={max(tp_values):.6f} "
+                f"mean={sum(tp_values) / len(tp_values):.6f}"
+            )
+            tp_values_text = ", ".join(f"{v:.6f}" for v in tp_values)
+            logging.info(f"[tp_trace_batches] epoch={epoch} values=[{tp_values_text}]")
 
         # 梯度监控
         self.log_grad_norms()
@@ -656,7 +734,7 @@ class Trainer:
             if self.config.load_pretrained_model:
                 path = get_path(3)
                 self.load_trained_model(path,"LabelProjector")
-        # ========= Stage 3: 标签映射 =========
+        # ========= Stage 2: 多标签分类整体微调 =========
         elif self.config.train_stage == 2:
             logging.info("Stage 2: 多标签分类-整体训练")
             # 加载 Stage 1 训练好的模型
@@ -679,13 +757,15 @@ class Trainer:
             #     for d in self.config.hash_dim_list
             # }
         elif self.config.train_stage == 4:
-            logging.info("Stage 4: 标签映射")
-            # 加载 Stage 2、3 训练好的模型
+            logging.info("Stage 4: 图文哈希空间校准")
             if self.config.load_pretrained_model:
-                path1 = get_path(1)
-                self.load_trained_model(path1, "MultiLabelClassifier")
+                # 正式第 4 阶段沿用阶段 2 的分类器，并从阶段 3 的标签投影器继续校准。
+                path2 = get_path(2)
+                self.load_trained_model(path2, "MultiLabelClassifier")
                 path3 = get_path(3)
                 self.load_trained_model(path3, "LabelProjector")
+                if self.config.learnable_temperature:
+                    self.load_trained_model(path3, "LogitScale")
             # # 随机初始化图像哈希码缓冲区，形状[训练样本数, 位数]
             # self.ihbuf = {
             #     d: torch.randn(self.config.train_num, d).to(self.device, non_blocking=True)
@@ -705,9 +785,25 @@ class Trainer:
         logging.info(f"[clip] {next(self.model.MultiLabelClassifier.clip.parameters()).flatten()[:3]}")
         logging.info(f"[adapter] {next(self.model.MultiLabelClassifier.image_adapter.parameters()).flatten()[:3]}")
         logging.info(f"[projector] {next(self.model.LabelProjector.parameters()).flatten()[:3]}")
+        logging.info(f"[logit_scale] {self.model.LogitScale.logit_scale.detach().item():.6f}")
+        # LogitScale 内部存的是 log(1 / tp)，这里额外打印实际进入 loss 的 tp，避免误读。
+        logit_scale_value = self.model.LogitScale().detach().item()
+        logging.info(
+            f"[temperature] config={self.config.temperature:.6f}, "
+            f"learnable={self.config.learnable_temperature}, "
+            f"effective={1.0 / logit_scale_value:.6f}, "
+            f"logit_scale_exp={logit_scale_value:.6f}"
+        )
 
         # 构造 optimizer
         self.load_optimizer()
+        if (self.config.temperature_end is not None
+                and not self.config.learnable_temperature
+                and self.config.train_stage in {3, 4}):
+            logging.info(
+                f"temperature schedule: {self.config.temperature} -> "
+                f"{self.config.temperature_end} ({self.config.temperature_schedule})"
+            )
 
         # 初始模型
         if self.config.save_model:
@@ -719,6 +815,8 @@ class Trainer:
             logging.info("--- Initial validation at epoch 0.0 before training ---")
             self.validate()
             self.model.train()
+            if self.config.train_stage == 4 and self.config.adapter_lr == 0:
+                self.model.MultiLabelClassifier.eval()
 
         # 循环训练所有epoch
         for epoch in range(1, epochs + 1):
@@ -728,7 +826,8 @@ class Trainer:
             lr_record = {
                 "clip": self.clip_lr_list,
                 "adapter": self.adapter_lr_list,
-                "LabelProjector": self.LabelProjector_lr_list
+                "LabelProjector": self.LabelProjector_lr_list,
+                "LogitScale": self.LogitScale_lr_list,
             }
             # ===== 添加：记录当前epoch开始时的学习率 =====
             if hasattr(self.optimizer, 'get_lr'):
@@ -839,10 +938,10 @@ class Trainer:
                                  f'[{", ".join(f"{x:.3f}" for x in text_class[i].tolist())}]', global_step=epoch)
             # 图片标签哈希码
             self.writer.add_text(f"sample_image_{i}_class_bincode",
-                                 f'[{", ".join(f"{x}" for x in (image_class[i]>0.5).int().tolist())}]',global_step=epoch)
+                                 f'[{", ".join(f"{x}" for x in self._predict_class(image_class[i]).int().tolist())}]',global_step=epoch)
             # 文本标签哈希码
             self.writer.add_text(f"sample_text_{i}_class_bincode",
-                                 f'[{", ".join(f"{x}" for x in (text_class[i]>0.5).int().tolist())}]',global_step=epoch)
+                                 f'[{", ".join(f"{x}" for x in self._predict_class(text_class[i]).int().tolist())}]',global_step=epoch)
             # 图片实值特征
             self.writer.add_text(f"sample_image_{i}_stage3_hash",
                                  f'[{", ".join(f"{x:.3f}" for x in image_hash[i].tolist())}]',global_step=epoch)
@@ -921,7 +1020,6 @@ class Trainer:
         self.writer.add_histogram("custom/image_hash_hist",img_h,global_step=epoch)
         self.writer.add_histogram("custom/text_hash_hist",txt_h,global_step=epoch)
 
-    # 验证
     def validate(self):
         logging.info("===Valid===")
         self.model.eval()
@@ -948,8 +1046,8 @@ class Trainer:
                 output_dict = self.model(images,texts)
                 # 计算 accuracy
                 with torch.no_grad():
-                    img_pred = (output_dict["image_class"] > 0.5).float()
-                    txt_pred = (output_dict["text_class"] > 0.5).float()
+                    img_pred = self._predict_class(output_dict["image_class"])
+                    txt_pred = self._predict_class(output_dict["text_class"])
                     # ===== bit accuracy =====
                     bit_correct_img += (img_pred == labels).sum().item()
                     bit_correct_txt += (txt_pred == labels).sum().item()
@@ -1012,57 +1110,138 @@ class Trainer:
                 self.monitor_model()
                 self.monitor_custom_pair()
         elif self.config.train_stage == 3 or self.config.train_stage == 4:
-            # 评估模型二进制哈希码的mAP
-            with torch.no_grad():
-                results = evaluate_map(self.model, self.query_dataloader, self.retrieval_dataloader, self.device, d_type=self.config.valid_d_type,)
+            if self.config.train_stage == 3:
+                mAP_mode = getattr(self.config, "mAP_mode", "label")
+                if mAP_mode not in ["label", "real", "both"]:
+                    raise ValueError(f"Unknown mAP_mode: {mAP_mode}")
+
+                old_config_mode = getattr(self.config, "mAP_mode", "label")
+                old_model_mode = getattr(self.model.config, "mAP_mode", old_config_mode)
+                results = None
+
+                try:
+                    if mAP_mode in ["label", "both"]:
+                        self.config.mAP_mode = "label"
+                        self.model.config.mAP_mode = "label"
+                        logging.info(f"=== Stage {self.config.train_stage} label_mAP ===")
+
+                        with torch.no_grad():
+                            label_results = evaluate_map(
+                                self.model,
+                                self.query_dataloader,
+                                self.retrieval_dataloader,
+                                self.device,
+                                d_type=self.config.valid_d_type,
+                            )
+
+                        label_overall_avg_map = 0
+                        for dim, res in label_results.items():
+                            map_i2t = res["map_i2t"]
+                            map_t2i = res["map_t2i"]
+                            avg_map = (map_i2t + map_t2i) / 2
+
+                            self.label_map_i2t_list[dim].append(map_i2t)
+                            self.label_map_t2i_list[dim].append(map_t2i)
+                            logging.info(f"[label_mAP] {dim} bit Image-to-Text mAP: {map_i2t}")
+                            logging.info(f"[label_mAP] {dim} bit Text-to-Image mAP: {map_t2i}")
+                            logging.info(f"[label_mAP] {dim} bit average mAP: {avg_map}")
+                            label_overall_avg_map += avg_map
+
+                            if avg_map > self.best_label_avg_map[dim]:
+                                self.best_label_epoch[dim] = self.epoch
+                                self.best_label_avg_map[dim] = avg_map
+                                logging.info(f" 🎉 当前{dim}bit最佳label_mAP epoch {self.epoch}! average_label_mAP: {avg_map:.6f}")
+                            else:
+                                logging.info(f" {dim}bit最佳label_mAP epoch {self.best_label_epoch[dim]}! average_label_mAP: {self.best_label_avg_map[dim]:.6f}")
+
+                            if self.writer is not None:
+                                self.writer.add_scalar(f"{dim}_label_mAP/Image-to-Text", map_i2t, self._tensorboard_step())
+                                self.writer.add_scalar(f"{dim}_label_mAP/Text-to-Image", map_t2i, self._tensorboard_step())
+                                self.writer.add_scalar(f"{dim}_label_mAP/avg_map", avg_map, self._tensorboard_step())
+
+                        label_overall_avg_map = label_overall_avg_map / len(self.config.hash_dim_list)
+                        if label_overall_avg_map > self.best_label_overall_avg_map:
+                            self.best_label_overall_avg_map = label_overall_avg_map
+                            self.best_label_overall_epoch = self.epoch
+                            logging.info("=== Label Overall ===")
+                            logging.info(f" label_overall_avg_mAP: {label_overall_avg_map:.6f}")
+                            logging.info(f" 🎉 当前总体最佳label_mAP epoch {self.epoch}! label_overall_avg_mAP: {self.best_label_overall_avg_map:.6f}")
+                            if mAP_mode == "label":
+                                path = self.config.stage_model_paths[self.config.train_stage]
+                                self.save_model(path)
+                                logging.info(f"💾 Model {path} Updated")
+                        else:
+                            logging.info(f"总体最佳label_mAP epoch {self.best_label_overall_epoch}! label_overall_avg_mAP: {self.best_label_overall_avg_map:.6f}")
+
+                    if mAP_mode in ["real", "both"]:
+                        self.config.mAP_mode = "real"
+                        self.model.config.mAP_mode = "real"
+                        logging.info(f"=== Stage {self.config.train_stage} real mAP ===")
+
+                        with torch.no_grad():
+                            results = evaluate_map(
+                                self.model,
+                                self.query_dataloader,
+                                self.retrieval_dataloader,
+                                self.device,
+                                d_type=self.config.valid_d_type,
+                            )
+                finally:
+                    self.config.mAP_mode = old_config_mode
+                    self.model.config.mAP_mode = old_model_mode
+            else:
+                # 评估模型二进制哈希码的mAP
+                with torch.no_grad():
+                    results = evaluate_map(self.model, self.query_dataloader, self.retrieval_dataloader, self.device, d_type=self.config.valid_d_type,)
             # 记录指标随着 epoch 的变化
             self.valid_epoch_list.append(self.epoch)
-            overall_avg_map = 0
-            for dim, res in results.items():
-                map_i2t = res["map_i2t"]
-                map_t2i = res["map_t2i"]
-                avg_map = (map_i2t + map_t2i) / 2
+            if results is not None:
+                overall_avg_map = 0
+                for dim, res in results.items():
+                    map_i2t = res["map_i2t"]
+                    map_t2i = res["map_t2i"]
+                    avg_map = (map_i2t + map_t2i) / 2
 
-                self.map_i2t_list[dim].append(map_i2t)
-                self.map_t2i_list[dim].append(map_t2i)
-                logging.info(f"{dim} bit Image-to-Text mAP: {map_i2t}")
-                logging.info(f"{dim} bit Text-to-Image mAP: {map_t2i}")
-                logging.info(f"{dim} bit average mAP: {avg_map}")
+                    self.map_i2t_list[dim].append(map_i2t)
+                    self.map_t2i_list[dim].append(map_t2i)
+                    logging.info(f"{dim} bit Image-to-Text mAP: {map_i2t}")
+                    logging.info(f"{dim} bit Text-to-Image mAP: {map_t2i}")
+                    logging.info(f"{dim} bit average mAP: {avg_map}")
 
-                # 独立更新最佳指标
-                if map_i2t > self.best_map_i2t[dim]:
-                    self.best_map_i2t_epoch[dim] = self.epoch
-                    self.best_map_i2t[dim] = map_i2t
-                if map_t2i > self.best_map_t2i[dim]:
-                    self.best_map_t2i_epoch[dim] = self.epoch
-                    self.best_map_t2i[dim] = map_t2i
-                # 检查是否是平均最佳模型
-                avg_map = (map_i2t + map_t2i) / 2
-                overall_avg_map += avg_map
-                if avg_map > self.best_avg_map[dim] + 0.0:  # 有提升
-                    self.best_epoch[dim] = self.epoch
-                    self.best_avg_map[dim] = avg_map
-                    logging.info(f" 🎉当前{dim}bit最佳模型-epoch {self.epoch}! average_mAP: {self.best_avg_map[dim]:.6f}")
+                    # 独立更新最佳指标
+                    if map_i2t > self.best_map_i2t[dim]:
+                        self.best_map_i2t_epoch[dim] = self.epoch
+                        self.best_map_i2t[dim] = map_i2t
+                    if map_t2i > self.best_map_t2i[dim]:
+                        self.best_map_t2i_epoch[dim] = self.epoch
+                        self.best_map_t2i[dim] = map_t2i
+                    # 检查是否是平均最佳模型
+                    avg_map = (map_i2t + map_t2i) / 2
+                    overall_avg_map += avg_map
+                    if avg_map > self.best_avg_map[dim] + 0.0:  # 有提升
+                        self.best_epoch[dim] = self.epoch
+                        self.best_avg_map[dim] = avg_map
+                        logging.info(f" 🎉当前{dim}bit最佳模型-epoch {self.epoch}! average_mAP: {self.best_avg_map[dim]:.6f}")
 
+                    else:
+                        logging.info(f" {dim}bit最佳模型-epoch {self.best_epoch[dim]}! average_mAP: {self.best_avg_map[dim]:.6f}")
+
+                    if self.writer is not None:
+                        # mAP 记录到tensorboard
+                        self.writer.add_scalar(f"{dim}_mAP/Image-to-Text", map_i2t, self._tensorboard_step())
+                        self.writer.add_scalar(f"{dim}_mAP/Text-to-Image", map_t2i, self._tensorboard_step())
+                        self.writer.add_scalar(f"{dim}_mAP/avg_map", avg_map, self._tensorboard_step())
+                overall_avg_map = overall_avg_map / len(self.config.hash_dim_list)
+                if overall_avg_map > self.best_overall_avg_map:
+                    self.best_overall_avg_map = overall_avg_map
+                    self.best_overall_epoch = self.epoch
+                    logging.info("=== Overall ===")
+                    logging.info(f" overall_avg_mAP: {overall_avg_map:.6f}")
+                    logging.info(f" 🎉当前总体最佳模型-epoch {self.epoch}! overall_avg_mAP: {self.best_overall_avg_map:.6f}")
+                    path = self.config.stage_model_paths[self.config.train_stage]
+                    self.save_model(path)
                 else:
-                    logging.info(f" {dim}bit最佳模型-epoch {self.best_epoch[dim]}! average_mAP: {self.best_avg_map[dim]:.6f}")
-
-                if self.writer is not None:
-                    # mAP 记录到tensorboard
-                    self.writer.add_scalar(f"{dim}_mAP/Image-to-Text", map_i2t, self._tensorboard_step())
-                    self.writer.add_scalar(f"{dim}_mAP/Text-to-Image", map_t2i, self._tensorboard_step())
-                    self.writer.add_scalar(f"{dim}_mAP/avg_map", avg_map, self._tensorboard_step())
-            overall_avg_map = overall_avg_map / len(self.config.hash_dim_list)
-            if overall_avg_map > self.best_overall_avg_map:
-                self.best_overall_avg_map = overall_avg_map
-                self.best_overall_epoch = self.epoch
-                logging.info("=== Overall ===")
-                logging.info(f" overall_avg_mAP: {overall_avg_map:.6f}")
-                logging.info(f" 🎉当前总体最佳模型-epoch {self.epoch}! overall_avg_mAP: {self.best_overall_avg_map:.6f}")
-                path = self.config.stage_model_paths[self.config.train_stage]
-                self.save_model(path)
-            else:
-                logging.info(f"总体最佳模型-epoch {self.best_overall_epoch}! overall_avg_mAP: {self.best_overall_avg_map:.6f}")
+                    logging.info(f"总体最佳模型-epoch {self.best_overall_epoch}! overall_avg_mAP: {self.best_overall_avg_map:.6f}")
         # 监控模型输出性能
         # self.monitor_model()
         # self.monitor_custom_pair()
@@ -1087,8 +1266,8 @@ class Trainer:
             setattr(self.model, module, getattr(checkpoint["model"], module))
         else:
             self.model = checkpoint["model"]
-        self.model.to(self.device)
         self.model.config = self.config
+        self.model.to(self.device)
         logging.info(f"📂 load_trained_model from {ckpt_path}")
 
 
@@ -1096,32 +1275,35 @@ class Trainer:
     def test(self, ckpt_path):
         logging.info("===== Test =====")
         # 1. 加载模型
-        # self.load_trained_model(ckpt_path)
         self.load_model()
         def get_path(stage):
             if stage in self.config.pretrained_model_paths:
                 return self.config.pretrained_model_paths[stage]
             return self.config.stage_model_paths[stage]
-        path1 = get_path(1)
-        self.load_trained_model(path1, "MultiLabelClassifier")
-        path3 = get_path(3)
-        self.load_trained_model(path3, "LabelProjector")
-        # path4 = get_path(4)
-        # self.load_trained_model(path4)
+        path4 = ckpt_path if ckpt_path else get_path(4)
+        self.load_trained_model(path4)
         self.model.eval()
-        with torch.no_grad():
-            results = evaluate_map(self.model, self.query_dataloader, self.retrieval_dataloader,
-                                            self.device, d_type=self.config.valid_d_type, )
-            for dim, res in results.items():
-                map_i2t = res["map_i2t"]
-                map_t2i = res["map_t2i"]
-                avg_map = (map_i2t + map_t2i) / 2
-                logging.info(f"{dim} bit Image-to-Text mAP: {map_i2t}")
-                logging.info(f"{dim} bit Text-to-Image mAP: {map_t2i}")
-                logging.info(f"{dim} bit average mAP: {avg_map}")
+        # with torch.no_grad():
+        #     results = evaluate_map(self.model, self.query_dataloader, self.retrieval_dataloader,
+        #                                     self.device, d_type=self.config.valid_d_type, )
+        #     for dim, res in results.items():
+        #         map_i2t = res["map_i2t"]
+        #         map_t2i = res["map_t2i"]
+        #         avg_map = (map_i2t + map_t2i) / 2
+        #         logging.info(f"{dim} bit Image-to-Text mAP: {map_i2t}")
+        #         logging.info(f"{dim} bit Text-to-Image mAP: {map_t2i}")
+        #         logging.info(f"{dim} bit average mAP: {avg_map}")
         # ================ 保存离线评估数据 ==================
-        meta = save_eval_data(self.query_dataloader, self.retrieval_dataloader, self.model, self.device, binary=self.config.save_bincode, filepath=self.config.eval_filepath)
-        logging.info(f"离线评估数据已保存到 {self.config.eval_filepath}")
+        meta = save_eval_data(
+            self.query_dataloader,
+            self.retrieval_dataloader,
+            self.model,
+            self.device,
+            binary=self.config.save_bincode,
+            filepath=self.config.eval_filepath,
+            compat_filepath=self.config.eval_compat_filepath,
+        )
+        logging.info(f"离线评估数据已保存")
         logging.info("===meta===")
         for k, v in meta.items():
             logging.info(f"{k}: {v}")
@@ -1133,7 +1315,9 @@ class Trainer:
             },
             "model": self.model,  # 整个模型
         }
-        torch.save(state, "app/"+self.config.app_model_path)
+        app_model_path = os.path.join("app", self.config.app_model_path)
+        os.makedirs(os.path.dirname(app_model_path), exist_ok=True)
+        torch.save(state, app_model_path)
         logging.info(f"💾 app_model saved to {self.config.app_model_path}")
 
     # 保存训练详细信息到excel中
@@ -1173,6 +1357,9 @@ class Trainer:
                     records[epoch][f"mAP_i2t_{d}"] = np.nan
                     records[epoch][f"mAP_t2i_{d}"] = np.nan
                     records[epoch][f"mAP_avg_{d}"] = np.nan
+                    records[epoch][f"label_mAP_i2t_{d}"] = np.nan
+                    records[epoch][f"label_mAP_t2i_{d}"] = np.nan
+                    records[epoch][f"label_mAP_avg_{d}"] = np.nan
                 loss_keys = self.train_loss_list[0].keys() if self.train_loss_list else []
                 for k in loss_keys:
                     records[epoch][f"train_{k}"] = np.nan
@@ -1183,12 +1370,13 @@ class Trainer:
         # =========================
         from itertools import zip_longest
         # zip() 会取 最短长度。改用 zip_longest自动补 NaN
-        for epoch, loss_dict, clip_lr, adapter_lr, LabelProjector_lr in zip_longest(
+        for epoch, loss_dict, clip_lr, adapter_lr, LabelProjector_lr, LogitScale_lr in zip_longest(
                 self.train_epoch_list,
                 self.train_loss_list,
                 self.clip_lr_list,
                 self.adapter_lr_list,
                 self.LabelProjector_lr_list,
+                self.LogitScale_lr_list,
                 fillvalue=np.nan
         ):
             init_epoch(epoch)
@@ -1197,6 +1385,8 @@ class Trainer:
             records[epoch]["clip_lr"] = clip_lr
             records[epoch]["adapter_lr"] = adapter_lr
             records[epoch]["LabelProjector_lr"] = LabelProjector_lr
+            if self.config.learnable_temperature or self.LogitScale_lr_list:
+                records[epoch]["LogitScale_lr"] = LogitScale_lr
 
         # =========================
         # 3. 填充 valid / mAP 指标
@@ -1216,13 +1406,21 @@ class Trainer:
 
             for d in self.config.hash_dim_list:
 
-                if len(self.map_i2t_list[d]) > 0:
+                if i < len(self.map_i2t_list[d]):
                     map_i2t = self.map_i2t_list[d][i]
                     map_t2i = self.map_t2i_list[d][i]
 
                     records[epoch][f"mAP_i2t_{d}"] = map_i2t
                     records[epoch][f"mAP_t2i_{d}"] = map_t2i
                     records[epoch][f"mAP_avg_{d}"] = (map_i2t + map_t2i) / 2
+
+                if i < len(self.label_map_i2t_list[d]):
+                    label_map_i2t = self.label_map_i2t_list[d][i]
+                    label_map_t2i = self.label_map_t2i_list[d][i]
+
+                    records[epoch][f"label_mAP_i2t_{d}"] = label_map_i2t
+                    records[epoch][f"label_mAP_t2i_{d}"] = label_map_t2i
+                    records[epoch][f"label_mAP_avg_{d}"] = (label_map_i2t + label_map_t2i) / 2
 
             records[epoch]["sample_acc_img"] = sample_acc_img
             records[epoch]["sample_acc_txt"] = sample_acc_txt
@@ -1271,6 +1469,18 @@ class Trainer:
             summary_dict[f"best_map_t2i_epoch_{dim}"] = self.best_map_t2i_epoch[dim]
             summary_dict[f"best_map_t2i_{dim}"] = self.best_map_t2i[dim]
 
+            final_label_i2t = self.label_map_i2t_list[dim][-1] if self.label_map_i2t_list[dim] else None
+            final_label_t2i = self.label_map_t2i_list[dim][-1] if self.label_map_t2i_list[dim] else None
+            summary_dict[f"final_label_mAP_i2t_{dim}"] = final_label_i2t
+            summary_dict[f"final_label_mAP_t2i_{dim}"] = final_label_t2i
+            summary_dict[f"best_label_mAP_epoch_{dim}"] = self.best_label_epoch[dim] if self.label_map_i2t_list[dim] else None
+            summary_dict[f"best_label_mAP_avg_{dim}"] = self.best_label_avg_map[dim] if self.label_map_i2t_list[dim] else None
+
+        has_label_mAP = any(self.label_map_i2t_list[d] for d in self.config.hash_dim_list)
+        summary_dict["best_label_mAP_overall_epoch"] = self.best_label_overall_epoch if has_label_mAP else None
+        summary_dict["best_label_mAP_overall_avg"] = self.best_label_overall_avg_map if has_label_mAP else None
+
+
         # 转 DataFrame
         df_summary = pd.DataFrame(
             summary_dict.items(),
@@ -1315,10 +1525,16 @@ class Trainer:
             logging.info(f"最佳epoch: {self.best_acc_epoch}, 最佳平均acc: {self.best_sample_acc_avg}")
 
         elif self.config.train_stage == 3 or self.config.train_stage == 4:
-            logging.info(f"最佳Image-to-Text epoch: {self.best_map_i2t_epoch} mAP: {self.best_map_i2t}")
-            logging.info(f"最佳Text-to-Image epoch: {self.best_map_t2i_epoch} mAP: {self.best_map_t2i}")
-            logging.info(f"最佳epoch: {self.best_epoch}, 最佳平均mAP: {self.best_avg_map}")
-            logging.info(f"最佳总体epoch: {self.best_overall_epoch}, 最佳总体平均mAP: {self.best_overall_avg_map}")
+            mAP_mode = getattr(self.config, "mAP_mode", "real")
+            is_label_projector_stage = self.config.train_stage == 3
+            if is_label_projector_stage and mAP_mode in ["label", "both"]:
+                logging.info(f"最佳label_mAP epoch: {self.best_label_epoch}, 最佳label平均mAP: {self.best_label_avg_map}")
+                logging.info(f"最佳label总体epoch: {self.best_label_overall_epoch}, 最佳label总体平均mAP: {self.best_label_overall_avg_map}")
+            if not is_label_projector_stage or mAP_mode in ["real", "both"]:
+                logging.info(f"最佳Image-to-Text epoch: {self.best_map_i2t_epoch} mAP: {self.best_map_i2t}")
+                logging.info(f"最佳Text-to-Image epoch: {self.best_map_t2i_epoch} mAP: {self.best_map_t2i}")
+                logging.info(f"最佳epoch: {self.best_epoch}, 最佳平均mAP: {self.best_avg_map}")
+                logging.info(f"最佳总体epoch: {self.best_overall_epoch}, 最佳总体平均mAP: {self.best_overall_avg_map}")
 
         # 保存训练详情到 Excel
         self.save_train_excel()
@@ -1352,6 +1568,7 @@ class Trainer:
             "txt_linear_final":  "text_adapter.mlp.mlp.linear_final",
             # --- LabelProjector ---
             "LabelProjector":    "LabelProjector.mo.layers",
+            "LogitScale":        "LogitScale.logit_scale",
         }
 
         parts = []
@@ -1387,9 +1604,9 @@ if __name__ == '__main__':
     # # 划分查询集、检索集、训练集
     # data = split_data(data, seed=0)
     # # 分别创建Dataset
-    # query_dataset = CMRDateset(data["query_data"], images_dir=images_dir, is_train=False)
-    # retrieval_dataset = CMRDateset(data["retrieval_data"], images_dir=images_dir, is_train=False)
-    # train_dataset = CMRDateset(data["train_data"], images_dir=images_dir, is_train=True)
+    # query_dataset = CMRDataset(data["query_data"], images_dir=images_dir, is_train=False)
+    # retrieval_dataset = CMRDataset(data["retrieval_data"], images_dir=images_dir, is_train=False)
+    # train_dataset = CMRDataset(data["train_data"], images_dir=images_dir, is_train=True)
     # # 分别创建Dataloader
     # batch_size = 2
     # query_dataloader = CMRDataLoader(query_dataset,batch_size, is_train=False)
