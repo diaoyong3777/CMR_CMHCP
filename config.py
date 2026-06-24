@@ -177,7 +177,7 @@ class Config:
             self.pkl_file = "pkl_dataset/nuswide.pkl"
             self.images_dir = "/hy-tmp/nuswide"
             self.label_dim = 21
-            self.query_num = self.query_num or 2100
+            self.query_num = self.query_num or 5000
             self.train_num = self.train_num or 10000
             # R20k 表示仅限制检索集大小，数据源仍复用原始 nuswide
             self.retrieval_num = 20000 if self.dataset == "nuswideR20k" else None
