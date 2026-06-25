@@ -14,7 +14,7 @@ def get_args():
     # 核心参数选择
     parser.add_argument("--hash_model", default=None, choices=["MLP", "DCHMT", "NEW"], help="哈希模块选择")
     parser.add_argument("--dataset", default=None, choices=["flickr25k", "coco2017", "coco2017R20k", "nuswide", "nuswideR20k"],help="数据集选择")
-    parser.add_argument("--hash_dim", type=int, default=None, help="哈希码维度")
+    parser.add_argument("--hash_dim", default=None, help="哈希码维度，例如 16 或 16,32")
     parser.add_argument("--clip_model_path", type=str, default=None, help="CLIP本地权重路径；不传则自动下载/使用缓存的ViT-B/32")
 
     # 训练参数

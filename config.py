@@ -1,6 +1,38 @@
 from dataclasses import dataclass, field
 import os
 
+
+def normalize_hash_dim(hash_dim):
+    """将外部传入的 hash_dim 统一转换成 bit 列表。
+
+    外部只保留 hash_dim 这一个配置入口，但允许两种常用写法：
+    - 单 bit：16
+    - 多 bit：[16, 32] 或命令行字符串 "16,32"
+
+    当前项目内部仍有不少训练逻辑按 hash_dim_list 遍历 bit。
+    因此这里不把内部逻辑全部重写，而是在 Config 初始化时自动派生。
+    """
+
+    if isinstance(hash_dim, int):
+        hash_dim_list = [hash_dim]
+    elif isinstance(hash_dim, str):
+        text = hash_dim.strip()
+        if text.startswith("[") and text.endswith("]"):
+            text = text[1:-1]
+        hash_dim_list = [item.strip() for item in text.split(",") if item.strip()]
+    else:
+        hash_dim_list = list(hash_dim)
+
+    if not hash_dim_list:
+        raise ValueError("hash_dim must not be empty")
+
+    hash_dim_list = [int(bit) for bit in hash_dim_list]
+    if any(bit <= 0 for bit in hash_dim_list):
+        raise ValueError(f"hash_dim must be positive, got {hash_dim_list}")
+
+    return hash_dim_list
+
+
 # 项目配置
 @dataclass
 class Config:
@@ -40,8 +72,8 @@ class Config:
     # ============ 核心调优参数 ============
     hash_model: str = 'MLP' # 哈希模块：MLP, DCHMT,VotingHash,VotingHashConv
     clip_model_path: str | None = None  # CLIP本地权重路径；None时使用ViT-B/32自动下载/缓存
-    hash_dim: int = 16  # 哈希码维度：8, 16, 32, 64, 128【大一点好】
-    hash_dim_list: list = field(default_factory=lambda: [16])   # 哈希码维度：8, 16, 32, 64, 128【大一点好】
+    hash_dim: int | str | list = 16  # 外部哈希维度入口：可传 16、[16, 32] 或 "16,32"
+    hash_dim_list: list = field(init=False)   # 内部派生字段，兼容现有多输出训练逻辑
     collab_dim: int = None # 协同码维度
     batch_size: int = 64  # 批量大小：16, 32, 64, 128（结合数据集、epoch、显存）【小一点好】
 
@@ -132,6 +164,8 @@ class Config:
         kwargs = {
             k: v for k, v in vars(args).items() if v is not None
         }
+        if "hash_dim" in kwargs:
+            kwargs["hash_dim"] = normalize_hash_dim(kwargs["hash_dim"])
         # 使用字典创建 Config 实例
         return cls(**kwargs)
 
@@ -144,25 +178,15 @@ class Config:
         # self.setup_seed()
 
     def _setup_hash_dim(self):
-        if isinstance(self.hash_dim_list, int):
-            self.hash_dim_list = [self.hash_dim_list]
-        else:
-            self.hash_dim_list = list(self.hash_dim_list)
+        self.hash_dim_list = normalize_hash_dim(self.hash_dim)
+        # hash_dim 保留为主 bit，供 App、单 bit 文件名和旧逻辑使用；
+        # 完整 bit 列表放在内部字段 hash_dim_list 中供训练循环使用。
+        self.hash_dim = self.hash_dim_list[0]
 
-        if len(self.hash_dim_list) != 1:
-            raise ValueError(f"Only single-bit evaluation is supported now, got hash_dim_list={self.hash_dim_list}")
-
-        bit = int(self.hash_dim_list[0])
-        hash_dim = int(self.hash_dim)
-
-        if hash_dim != bit:
-            if hash_dim != 16 and bit != 16:
-                raise ValueError(f"Conflicting hash_dim={hash_dim} and hash_dim_list={self.hash_dim_list}")
-            if hash_dim != 16 and bit == 16:
-                bit = hash_dim
-
-        self.hash_dim = bit
-        self.hash_dim_list = [bit]
+    def _hash_dim_tag(self):
+        if len(self.hash_dim_list) == 1:
+            return str(self.hash_dim_list[0])
+        return "-".join(str(bit) for bit in self.hash_dim_list)
 
     # 数据集调整
     def _setup_dataset(self):
@@ -196,7 +220,7 @@ class Config:
     def _setup_paths(self):
         # 命令行未明确指定，则自动生成
         if self.result_dir is None:
-            self.result_dir = f"results/temp/{self.hash_model}-{self.dataset}-{self.hash_dim_list}bit_seed{self.seed}"
+            self.result_dir = f"results/temp/{self.hash_model}-{self.dataset}-{self._hash_dim_tag()}bit_seed{self.seed}"
         # 训练
         self.log_dir = f"{self.result_dir}/train_test.log"
         self.tensorboard_dir = f"{self.result_dir}/stage{self.train_stage}_tensorboard"

@@ -16,7 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from config import Config  # noqa: E402
+from config import Config, normalize_hash_dim  # noqa: E402
 
 
 # ==================== 1. 论文实验锁定配置 ====================
@@ -32,7 +32,6 @@ BASE = dict(
     # 损失权重为 [w_supcon, w_infonce, w_quant]。
     # 本脚本只做阶段消融，不做损失函数消融，因此固定这组权重。
     loss_weights=[1, 0, 0.1],
-    hash_dim_list=[16],
     batch_size=64,
     # 关闭温度调度和可学习温度，保证阶段消融只比较训练流程差异。
     temperature_end=None,
@@ -41,7 +40,6 @@ BASE = dict(
     temperature_lr=0,
     # 量化形式先固定；如果后续要分析量化，再单独放到超参数脚本里。
     quant_mode="l2",
-    supcon_similarity_type="relative",
     w_text=1,
     dropout=0.0,
     valid_d_type="hamming",
@@ -184,9 +182,9 @@ def make_stage4_hash_calibration(lr: float) -> dict:
 
 # ==================== 3. 阶段消融变体 ====================
 
-def make_result_dir(root: str, dataset: str, hash_dim: int, variant: str) -> str:
+def make_result_dir(root: str, dataset: str, hash_dim_tag: str, variant: str) -> str:
     # 目录名包含 dataset / bit / variant，后续看结果时能直接反查实验来源。
-    return str(Path(root) / f"{dataset}_{hash_dim}bit_{variant}")
+    return str(Path(root) / f"{dataset}_{hash_dim_tag}bit_{variant}")
 
 
 def build_experiments(args: argparse.Namespace) -> list[dict]:
@@ -197,13 +195,13 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
     """
 
     dataset = args.dataset
-    hash_dim = args.hash_dim
+    hash_dim_tag = "-".join(str(bit) for bit in normalize_hash_dim(args.hash_dim))
 
     return [
         dict(
             name="adapter_warmup_proj",
             label=VARIANT_LABELS["adapter_warmup_proj"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim, "adapter_warmup_proj"),
+            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "adapter_warmup_proj"),
             stages={
                 1: make_stage1_adapter_warmup(),
                 3: make_stage3_label_projection(args.stage3_lr),
@@ -216,7 +214,7 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
         dict(
             name="direct_cls_proj",
             label=VARIANT_LABELS["direct_cls_proj"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim, "direct_cls_proj"),
+            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "direct_cls_proj"),
             stages={
                 # 直接从 Stage 2 开始训练分类器，不加载 Stage 1 checkpoint。
                 2: make_stage2_direct_cls(),
@@ -227,7 +225,7 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
         dict(
             name="two_step_cls_proj",
             label=VARIANT_LABELS["two_step_cls_proj"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim, "two_step_cls_proj"),
+            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "two_step_cls_proj"),
             stages={
                 # 完整分类训练流程，但不进入最终哈希校准。
                 1: make_stage1_adapter_warmup(),
@@ -239,7 +237,7 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
         dict(
             name="full_calibrated",
             label=VARIANT_LABELS["full_calibrated"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim, "full_calibrated"),
+            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "full_calibrated"),
             stages={
                 # 完整流程，用来检验 Stage 4 哈希校准是否带来收益。
                 1: make_stage1_adapter_warmup(),
@@ -259,8 +257,6 @@ def build_config(args: argparse.Namespace, exp: dict) -> Config:
     config_dict.update(DATASET_SPLITS[args.dataset])
     config_dict["dataset"] = args.dataset
     config_dict["hash_dim"] = args.hash_dim
-    # Config 内部会检查 hash_dim 和 hash_dim_list，这里两个都显式设置。
-    config_dict["hash_dim_list"] = [args.hash_dim]
     config_dict["stages"] = deepcopy(exp["stages"])
 
     config = Config(
@@ -288,6 +284,7 @@ def print_config_preview(exp: dict, config: Config, index: int, total: int) -> N
     print(f"Experiment: {exp['name']} ({exp['label']}) [{index}/{total}]")
     print(f"dataset: {config.dataset}")
     print(f"hash_dim: {config.hash_dim}")
+    print(f"hash_dim_list: {config.hash_dim_list}")
     print(f"result_dir: {config.result_dir}")
     print(f"pretrained_model_paths: {config.pretrained_model_paths}")
     print("stages:")
@@ -331,7 +328,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="运行论文阶段消融实验。")
     parser.add_argument("--root", default=f"results/paper/stage_ablation")
     parser.add_argument("--dataset", choices=list(DATASET_SPLITS), default="coco2017")
-    parser.add_argument("--hash-dim", type=int, default=16)
+    parser.add_argument("--hash-dim", default="16", help="哈希码维度，例如 16 或 16,32")
     parser.add_argument("--stage3-lr", type=float, default=1e-1)
     parser.add_argument("--stage4-lr", type=float, default=1e-1)
     parser.add_argument(

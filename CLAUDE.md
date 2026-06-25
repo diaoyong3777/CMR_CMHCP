@@ -102,7 +102,7 @@ cd app && python CMRAPP.py
 
 ### 配置：`config.py`
 
-`Config` 是 `@dataclass`，通过 `__post_init__()` 自动根据 `dataset`、`hash_model` 和 `hash_dim_list` 派生数据路径、结果目录、检查点路径、评估文件路径和 App 相关路径。
+`Config` 是 `@dataclass`，通过 `__post_init__()` 自动根据 `dataset`、`hash_model` 和 `hash_dim` 派生数据路径、结果目录、检查点路径、评估文件路径和 App 相关路径。外部只需要配置 `hash_dim`；它可以是单个数字，也可以是 bit 数组，内部会自动规范化为 `hash_dim_list` 供训练循环使用。
 
 `Config.from_cli(args)` 会把命令行中显式传入的非空参数覆盖到默认配置上。
 
@@ -144,7 +144,7 @@ Flask 交互式跨模态检索 Demo：
 
 - 数据 pickle：`pkl_dataset/{dataset}.pkl`
 - 图片目录：`/hy-tmp/{dataset}`，这是 Linux 服务器路径；Windows 本地运行时需要通过命令行参数或 `config._setup_dataset()` 调整。
-- 训练结果：`results/temp/{hash_model}-{dataset}-{hash_dim_list}bit111/`
+- 训练结果：`results/temp/{hash_model}-{dataset}-{hash_dim}bit_seed{seed}/`
 - 结果目录常见文件：`train_test.log`、`stage{N}_train.xlsx`、`checkpoints/`、`eval.pkl`
 - Web App 模型：`app/app_model/{hash_model}_{dataset}_{hash_dim}bit_{db_type}_model.pth`
 - Web App 数据库：`app/database/`
