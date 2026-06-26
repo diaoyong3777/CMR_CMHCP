@@ -60,10 +60,10 @@ python -m paper_experiments.run_main_results \
 
 超参数分析只扫描两组变量：
 
-- `tp`: `0.01, 0.07, 0.1, 0.7, 1, 1.3, 2, 10`
-- `wq`: `0.001, 0.01, 0.1, 1, 10`
+- `tp`: `0.01, 0.07, 0.7, 1, 7`
+- `wq`: `0, 0.001, 0.01, 0.1, 1`
 
-默认在 `coco2017`、`64bit` 上运行。先预览：
+默认在 `flickr25k`、`16bit` 上运行，用低成本实验先看趋势。先预览：
 
 ```bash
 python -m paper_experiments.run_hyperparameter_analysis --dry-run
@@ -87,7 +87,7 @@ python -m paper_experiments.run_hyperparameter_analysis \
 
 ```bash
 python -m paper_experiments.run_hyperparameter_analysis \
-  --dataset flickr25k \
+  --dataset coco2017 \
   --bit 64
 ```
 

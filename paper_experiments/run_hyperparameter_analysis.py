@@ -23,10 +23,11 @@ from config import Config  # noqa: E402
 DATASETS = ["flickr25k", "nuswide", "coco2017"]
 
 # dy 指定的温度系数 tp 扫描范围。
-TP_VALUES = [0.01, 0.07, 0.1, 0.7, 1, 1.3, 2, 10]
+# 先用 flickr25k + 16bit 低成本看趋势，不在 COCO 上一次性铺太多实验。
+TP_VALUES = [0.01, 0.07, 0.7, 1, 7]
 
 # dy 指定的量化损失权重 wq 扫描范围。
-WQ_VALUES = [0.001, 0.01, 0.1, 1, 10]
+WQ_VALUES = [0, 0.001, 0.01, 0.1, 1]
 
 
 # 超参数分析需要有一个“基准最佳配置”，然后每次只改一个变量。
@@ -270,8 +271,8 @@ def run_one_experiment(index: int, total: int, args: argparse.Namespace, exp: di
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="运行论文超参数分析：tp 和 wq。")
     parser.add_argument("--root", default="results/paper/hyperparameter_analysis")
-    parser.add_argument("--dataset", choices=DATASETS, default="coco2017")
-    parser.add_argument("--bit", type=int, default=64)
+    parser.add_argument("--dataset", choices=DATASETS, default="flickr25k")
+    parser.add_argument("--bit", type=int, default=16)
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument(
         "--only",
