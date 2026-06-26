@@ -2,9 +2,8 @@
 
 这个目录放论文正式实验入口，和探索性的 `ablation_experiments.py` 分开。
 
-当前原则：每个论文实验脚本尽量自包含。也就是说，阶段消融相关的
-stage 配置、变体组合和运行逻辑都先放在 `run_stage_ablation.py` 里。
-等后续主结果或超参数脚本出现明显重复时，再抽公共模块。
+当前原则：论文实验入口和探索脚本分开；正式脚本优先写得直接、清楚。
+主实验和超参数分析都把关键配置放在脚本顶部，方便后续改参数和查来源。
 
 ## 命名
 
@@ -17,12 +16,82 @@ stage 配置、变体组合和运行逻辑都先放在 `run_stage_ablation.py` �
 
 | Variant | Stages | Meaning |
 | --- | --- | --- |
-| `adapter_warmup_proj` | 1-3 | 先做适配器预热，再做标签投影 |
-| `direct_cls_proj` | 2-3 | 直接分类微调，再做标签投影 |
-| `two_step_cls_proj` | 1-2-3 | 适配器预热 + 分类微调 + 标签投影 |
+| `warmup_proj_calibrated` | 1-3-4 | 无 Stage2 分类器整体微调 |
+| `direct_cls_proj_calibrated` | 2-3-4 | 无 Stage1 Adapter 预热，Stage2 直接分类微调 |
 | `full_calibrated` | 1-2-3-4 | 完整流程，外加最终哈希校准 |
 
 ## 运行方式
+
+### 主实验
+
+主实验固定当前最佳 config，运行 3 个数据集 × 3 种 bit：
+
+```bash
+python -m paper_experiments.run_main_results --dry-run
+```
+
+确认配置没问题后正式运行：
+
+```bash
+python -m paper_experiments.run_main_results
+```
+
+只跑部分数据集或 bit：
+
+```bash
+python -m paper_experiments.run_main_results \
+  --datasets coco2017 \
+  --bits 64
+```
+
+默认学习率按数据集区分：
+
+| Dataset | Stage 3 projector lr | Stage 4 clip lr | Stage 4 adapter lr | Stage 4 projector lr |
+| --- | --- | --- | --- | --- |
+| `flickr25k` | `1e-3` | `1e-8` | `1e-3` | `1e-6` |
+| `nuswide` | `1e-3` | `1e-8` | `1e-3` | `1e-6` |
+| `coco2017` | `1e-1` | `0` | `0` | `1e-1` |
+
+其中 `flickr25k` 和 `nuswide` 的 Stage 4 设置对应项目日志最后的
+`else=3-6-8`：结合网格实验结果，按
+`adapter=1e-3、projector=1e-6、clip=1e-8` 理解。
+
+### 超参数分析
+
+超参数分析只扫描两组变量：
+
+- `tp`: `0.01, 0.07, 0.1, 0.7, 1, 1.3, 2, 10`
+- `wq`: `0.001, 0.01, 0.1, 1, 10`
+
+默认在 `coco2017`、`64bit` 上运行。先预览：
+
+```bash
+python -m paper_experiments.run_hyperparameter_analysis --dry-run
+```
+
+只扫 `tp`：
+
+```bash
+python -m paper_experiments.run_hyperparameter_analysis \
+  --only tp
+```
+
+只扫 `wq`：
+
+```bash
+python -m paper_experiments.run_hyperparameter_analysis \
+  --only wq
+```
+
+换数据集或 bit：
+
+```bash
+python -m paper_experiments.run_hyperparameter_analysis \
+  --dataset flickr25k \
+  --bit 64
+```
+
+### 阶段消融
 
 先预览配置，不启动训练：
 
@@ -30,7 +99,7 @@ stage 配置、变体组合和运行逻辑都先放在 `run_stage_ablation.py` �
 python -m paper_experiments.run_stage_ablation --dry-run
 ```
 
-运行默认的 COCO-R20k 16bit 阶段消融：
+运行默认的 COCO 16bit 阶段消融：
 
 ```bash
 python -m paper_experiments.run_stage_ablation
@@ -39,16 +108,15 @@ python -m paper_experiments.run_stage_ablation
 只跑部分变体：
 
 ```bash
-python -m paper_experiments.run_stage_ablation --only two_step_cls_proj full_calibrated
+python -m paper_experiments.run_stage_ablation --only direct_cls_proj_calibrated full_calibrated
 ```
 
-调整数据集、bit 位数和关键学习率：
+临时切到 Flickr 做同一组阶段消融：
 
 ```bash
-python -m paper_experiments.run_stage_ablation \
-  --dataset coco2017R20k \
-  --hash-dim 16 \
-  --stage3-lr 1e-2 \
-  --stage4-lr 1e-5
+python -m paper_experiments.run_stage_ablation --dataset flickr25k
 ```
+
+默认论文消融使用 `coco2017 + 16bit`；如果切换数据集，脚本会自动使用
+该数据集当前最佳 Stage3/Stage4 配置。
 

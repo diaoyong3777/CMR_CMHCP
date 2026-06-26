@@ -39,7 +39,7 @@ class Config:
     """参数配置类"""
 
     # ============ 数据配置 ============
-    dataset: str = "coco2017" # 数据集：flickr25k, coco2017, nuswide
+    dataset: str = "flickr25k" # 数据集：flickr25k, coco2017, nuswide
 
     pkl_file: str = field(init=False) # 不直接初始化，后续根据数据集动态生成。
     images_dir: str = field(init=False)
@@ -52,7 +52,7 @@ class Config:
     num_workers: int = 10  # 数据加载线程数【稍大,太大不行】
 
     # ============ 模式 ============【train：训练。test：测试给定检查点模型mAP 并生成训练时的记录信息 和 用于评估的数据字典pkl。eval评估模型各种指标】
-    mode: str = "eval"  # "train" or "test" or "eval"
+    mode: str = "test"  # "train" or "test" or "eval"
 
     # ============ 训练次数控制 ============
     train_stage: int = 0  # 训练阶段：1, 2, 3, 4, 0；0 表示按 stages 顺序执行
@@ -72,7 +72,7 @@ class Config:
     # ============ 核心调优参数 ============
     hash_model: str = 'MLP' # 哈希模块：MLP, DCHMT,VotingHash,VotingHashConv
     clip_model_path: str | None = None  # CLIP本地权重路径；None时使用ViT-B/32自动下载/缓存
-    hash_dim: int | str | list = 16  # 外部哈希维度入口：可传 16、[16, 32] 或 "16,32"
+    hash_dim: int | str | list = 64  # 外部哈希维度入口：可传 16、[16, 32] 或 "16,32"
     hash_dim_list: list = field(init=False)   # 内部派生字段，兼容现有多输出训练逻辑
     collab_dim: int = None # 协同码维度
     batch_size: int = 64  # 批量大小：16, 32, 64, 128（结合数据集、epoch、显存）【小一点好】
@@ -118,7 +118,7 @@ class Config:
 
 
     # 测试
-    test_model: str | None = "results/ablation_results/final/coco2017_16bit/projector_best_model.pth" # 测试模型路径
+    test_model: str | None = "results/ablation_results/final/flickr25k_64bit/projector_best_model.pth" # 测试模型路径
     eval_filepath: str = field(init=False) # 离线评估数据保存路径【用于评估】
     eval_compat_filepath: str = field(init=False) # 旧版 eval.pkl 兼容路径
     save_bincode: bool = True # 是否保存为二值哈希码pkl

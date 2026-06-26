@@ -21,8 +21,28 @@ from config import Config, normalize_hash_dim  # noqa: E402
 
 # ==================== 1. 论文实验锁定配置 ====================
 
+# 阶段消融论文表默认使用 COCO + 16bit。
+# 但脚本允许临时切到 flickr/nuswide 做验证，例如：
+#   python -m paper_experiments.run_stage_ablation --dataset flickr25k
+DEFAULT_STAGE_ABLATION_DATASET = "flickr25k"
+STAGE_ABLATION_HASH_DIM = "16"
+
+# 不同数据集采用项目日志中的当前最佳配置。
+# COCO：冻结分类器，只训 LabelProjector；
+# flickr/nuswide：Stage4 小幅解冻分类器，按日志 else=3-6-8 理解为
+# adapter=1e-3、projector=1e-6、clip=1e-8。
+DATASET_STAGE_CONFIG = {
+    "flickr25k": dict(stage3_lr=1e-3, stage4_clip_lr=1e-8, stage4_adapter_lr=1e-3, stage4_projector_lr=1e-6),
+    "nuswide": dict(stage3_lr=1e-3, stage4_clip_lr=1e-8, stage4_adapter_lr=1e-3, stage4_projector_lr=1e-6),
+    "coco2017": dict(stage3_lr=1e-1, stage4_clip_lr=0, stage4_adapter_lr=0, stage4_projector_lr=1e-1),
+}
+
+
 # 阶段消融公共基础配置。
-# 注意：这里不放 dataset、hash_dim、stages，它们由命令行和具体实验变体决定。
+# 注意：这里不放 stages，它们由具体实验变体决定。
+# dataset/hash_dim 仍通过 argparse 进入 Config。
+# dataset 默认是 coco2017，但允许临时切到 flickr25k/nuswide；
+# hash_dim 仍固定为 16bit，因为阶段消融表只需要一个 bit 设置。
 #
 # 这里显式写出来的字段，后续即使 config.py 默认值改了，也不会影响本脚本。
 # 这样做的目的不是完全摆脱 Config，而是锁住论文实验中最容易影响结果的关键项。
@@ -54,23 +74,22 @@ BASE = dict(
 
 
 # 数据划分也在论文脚本中显式锁定。
-# 否则如果 config.py 里某个数据集默认 query_num / train_num 被改，
-# 已定稿的论文实验可能被无意间改变。
+# 默认论文消融用 COCO；其他数据集用于临时验证，保持同样 query/train 设置。
 DATASET_SPLITS = {
     "flickr25k": dict(query_num=5000, train_num=10000, retrieval_num=None),
     "nuswide": dict(query_num=5000, train_num=10000, retrieval_num=None),
-    "nuswideR20k": dict(query_num=5000, train_num=10000, retrieval_num=20000),
     "coco2017": dict(query_num=5000, train_num=10000, retrieval_num=None),
-    "coco2017R20k": dict(query_num=5000, train_num=10000, retrieval_num=20000),
 }
 
 
 # 变体名用于结果目录和 --only 参数。
-# 论文表格里可以再显示成更正式的名字，例如 "Adapter Warm-up + Projection"。
+# 当前阶段消融只比较三条训练路线：
+# 1. 1-3-4：没有 Stage2 分类器整体微调；
+# 2. 2-3-4：没有 Stage1 Adapter 预热，Stage2 从零开始直接分类微调；
+# 3. 1-2-3-4：完整流程。
 VARIANT_LABELS = {
-    "adapter_warmup_proj": "1-3",
-    "direct_cls_proj": "2-3",
-    "two_step_cls_proj": "1-2-3",
+    "warmup_proj_calibrated": "1-3-4",
+    "direct_cls_proj_calibrated": "2-3-4",
     "full_calibrated": "1-2-3-4",
 }
 
@@ -155,10 +174,12 @@ def make_stage3_label_projection(lr: float) -> dict:
     )
 
 
-def make_stage4_hash_calibration(lr: float) -> dict:
+def make_stage4_hash_calibration(stage_cfg: dict) -> dict:
     """Stage 4：最终哈希校准。
 
-    当前默认冻结 CLIP 与 Adapter，只调整 LabelProjector。
+    不同数据集的 Stage4 解冻策略不同：
+    - COCO：冻结 CLIP/Adapter，只调整 LabelProjector；
+    - flickr/nuswide：小幅解冻 CLIP 和 Adapter。
     目的：用真实图文预测语义向量来校准标签投影器，缓解
     “真实标签输入”和“图文预测标签输入”之间的分布差异。
     """
@@ -168,9 +189,9 @@ def make_stage4_hash_calibration(lr: float) -> dict:
         load_pretrained_model=True,
         epochs=5,
         validate_freq=1,
-        clip_lr=0,
-        adapter_lr=0,
-        LabelProjector_lr=lr,
+        clip_lr=stage_cfg["stage4_clip_lr"],
+        adapter_lr=stage_cfg["stage4_adapter_lr"],
+        LabelProjector_lr=stage_cfg["stage4_projector_lr"],
         mAP_mode="real",
         batch_size=64,
         warmup_proportion=0.02,
@@ -188,7 +209,7 @@ def make_result_dir(root: str, dataset: str, hash_dim_tag: str, variant: str) ->
 
 
 def build_experiments(args: argparse.Namespace) -> list[dict]:
-    """构造阶段消融的四个实验变体。
+    """构造阶段消融的三个实验变体。
 
     这里故意把变体定义放在本脚本里，而不是抽到公共配置文件：
     打开 run_stage_ablation.py 就能直接看到阶段消融表的全部实验来源。
@@ -196,41 +217,34 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
 
     dataset = args.dataset
     hash_dim_tag = "-".join(str(bit) for bit in normalize_hash_dim(args.hash_dim))
+    stage_cfg = DATASET_STAGE_CONFIG[dataset]
 
     return [
         dict(
-            name="adapter_warmup_proj",
-            label=VARIANT_LABELS["adapter_warmup_proj"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "adapter_warmup_proj"),
+            name="warmup_proj_calibrated",
+            label=VARIANT_LABELS["warmup_proj_calibrated"],
+            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "warmup_proj_calibrated"),
             stages={
                 1: make_stage1_adapter_warmup(),
-                3: make_stage3_label_projection(args.stage3_lr),
+                3: make_stage3_label_projection(stage_cfg["stage3_lr"]),
+                4: make_stage4_hash_calibration(stage_cfg),
             },
             # Trainer 的 Stage 3 默认读取 Stage 2 分类器。
-            # 但 1-3 变体没有 Stage 2，所以这里把 Stage 2 的加载路径映射到 Stage 1。
-            # 这样可以复用现有 Trainer 逻辑，不需要为了单个消融改 trainer.py。
+            # Trainer 的 Stage 4 也会读取 Stage 2 分类器。
+            # 但 1-3-4 变体没有 Stage 2，所以把“Stage 2 分类器路径”
+            # 映射到 Stage 1 的 checkpoint，复用现有 Trainer 逻辑。
             pretrained_stage_aliases={2: 1},
         ),
         dict(
-            name="direct_cls_proj",
-            label=VARIANT_LABELS["direct_cls_proj"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "direct_cls_proj"),
+            name="direct_cls_proj_calibrated",
+            label=VARIANT_LABELS["direct_cls_proj_calibrated"],
+            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "direct_cls_proj_calibrated"),
             stages={
                 # 直接从 Stage 2 开始训练分类器，不加载 Stage 1 checkpoint。
+                # 因为少了 Stage1 预热，make_stage2_direct_cls() 里 adapter_lr 会更高。
                 2: make_stage2_direct_cls(),
-                3: make_stage3_label_projection(args.stage3_lr),
-            },
-            pretrained_stage_aliases={},
-        ),
-        dict(
-            name="two_step_cls_proj",
-            label=VARIANT_LABELS["two_step_cls_proj"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "two_step_cls_proj"),
-            stages={
-                # 完整分类训练流程，但不进入最终哈希校准。
-                1: make_stage1_adapter_warmup(),
-                2: make_stage2_from_stage1(),
-                3: make_stage3_label_projection(args.stage3_lr),
+                3: make_stage3_label_projection(stage_cfg["stage3_lr"]),
+                4: make_stage4_hash_calibration(stage_cfg),
             },
             pretrained_stage_aliases={},
         ),
@@ -242,8 +256,8 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
                 # 完整流程，用来检验 Stage 4 哈希校准是否带来收益。
                 1: make_stage1_adapter_warmup(),
                 2: make_stage2_from_stage1(),
-                3: make_stage3_label_projection(args.stage3_lr),
-                4: make_stage4_hash_calibration(args.stage4_lr),
+                3: make_stage3_label_projection(stage_cfg["stage3_lr"]),
+                4: make_stage4_hash_calibration(stage_cfg),
             },
             pretrained_stage_aliases={},
         ),
@@ -327,10 +341,18 @@ def run_experiments(args: argparse.Namespace) -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="运行论文阶段消融实验。")
     parser.add_argument("--root", default=f"results/paper/stage_ablation")
-    parser.add_argument("--dataset", choices=list(DATASET_SPLITS), default="coco2017")
-    parser.add_argument("--hash-dim", default="16", help="哈希码维度，例如 16 或 16,32")
-    parser.add_argument("--stage3-lr", type=float, default=1e-1)
-    parser.add_argument("--stage4-lr", type=float, default=1e-1)
+    parser.add_argument(
+        "--dataset",
+        choices=list(DATASET_STAGE_CONFIG),
+        default=DEFAULT_STAGE_ABLATION_DATASET,
+        help="阶段消融默认使用 coco2017；也可临时切到 flickr25k/nuswide 验证。",
+    )
+    parser.add_argument(
+        "--hash-dim",
+        choices=[STAGE_ABLATION_HASH_DIM],
+        default=STAGE_ABLATION_HASH_DIM,
+        help="阶段消融固定使用 16bit。",
+    )
     parser.add_argument(
         "--only",
         nargs="*",

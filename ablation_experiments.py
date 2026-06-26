@@ -31,7 +31,7 @@ BASE = dict(
     4: dict(
         enable=1,
         load_pretrained_model=True,
-        epochs=1,
+        epochs=5,
         validate_freq=1,
         # clip_lr=1e-7,
         # adapter_lr=1e-5,
@@ -80,47 +80,47 @@ EXPS = [
     # dict(name="c1e-10", dataset="flickr25k", hash_dim=64, clip_lr=1e-10, adapter_lr=0,LabelProjector_lr=0),
 
 
-    dict(name="a1e-1p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-1),
-    dict(name="a1e-1p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-2),
-    dict(name="a1e-1p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-3),
-    dict(name="a1e-1p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-4),
-    dict(name="a1e-1p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-5),
-    dict(name="a1e-1p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-6),
-
-    dict(name="a1e-2p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-1),
-    dict(name="a1e-2p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-2),
-    dict(name="a1e-2p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-3),
-    dict(name="a1e-2p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-4),
-    dict(name="a1e-2p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-5),
-    dict(name="a1e-2p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-6),
-
-    dict(name="a1e-3p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-1),
-    dict(name="a1e-3p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-2),
-    dict(name="a1e-3p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-3),
-    dict(name="a1e-3p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-4),
+    # dict(name="a1e-1p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-1),
+    # dict(name="a1e-1p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-2),
+    # dict(name="a1e-1p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-3),
+    # dict(name="a1e-1p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-4),
+    # dict(name="a1e-1p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-5),
+    # dict(name="a1e-1p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-1,LabelProjector_lr=1e-6),
+    #
+    # dict(name="a1e-2p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-1),
+    # dict(name="a1e-2p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-2),
+    # dict(name="a1e-2p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-3),
+    # dict(name="a1e-2p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-4),
+    # dict(name="a1e-2p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-5),
+    # dict(name="a1e-2p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-2,LabelProjector_lr=1e-6),
+    #
+    # dict(name="a1e-3p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-1),
+    # dict(name="a1e-3p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-2),
+    # dict(name="a1e-3p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-3),
+    # dict(name="a1e-3p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-4),
     dict(name="a1e-3p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-5),
     dict(name="a1e-3p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-3,LabelProjector_lr=1e-6),
-
-    dict(name="a1e-4p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-1),
-    dict(name="a1e-4p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-2),
-    dict(name="a1e-4p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-3),
-    dict(name="a1e-4p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-4),
+    #
+    # dict(name="a1e-4p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-1),
+    # dict(name="a1e-4p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-2),
+    # dict(name="a1e-4p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-3),
+    # dict(name="a1e-4p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-4),
     dict(name="a1e-4p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-5),
     dict(name="a1e-4p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-4, LabelProjector_lr=1e-6),
-
-    dict(name="a1e-5p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-1),
-    dict(name="a1e-5p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-2),
-    dict(name="a1e-5p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-3),
-    dict(name="a1e-5p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-4),
-    dict(name="a1e-5p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-5),
-    dict(name="a1e-5p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-6),
-
-    dict(name="a1e-6p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-1),
-    dict(name="a1e-6p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-2),
-    dict(name="a1e-6p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-3),
-    dict(name="a1e-6p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-4),
-    dict(name="a1e-6p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-5),
-    dict(name="a1e-6p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-6),
+    #
+    # dict(name="a1e-5p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-1),
+    # dict(name="a1e-5p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-2),
+    # dict(name="a1e-5p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-3),
+    # dict(name="a1e-5p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-4),
+    # dict(name="a1e-5p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-5),
+    # dict(name="a1e-5p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-5, LabelProjector_lr=1e-6),
+    #
+    # dict(name="a1e-6p1e-1", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-1),
+    # dict(name="a1e-6p1e-2", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-2),
+    # dict(name="a1e-6p1e-3", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-3),
+    # dict(name="a1e-6p1e-4", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-4),
+    # dict(name="a1e-6p1e-5", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-5),
+    # dict(name="a1e-6p1e-6", dataset="flickr25k", hash_dim=64, clip_lr=1e-8, adapter_lr=1e-6, LabelProjector_lr=1e-6),
 
 
 

@@ -470,9 +470,5 @@ def create_database(hash_model,dataset,hash_dim,db_type):
 
 # 使用示例
 if __name__ == "__main__":
-    # 创建哈希数据库
-    hash_model = "MLP"
-    dataset = 'flickr25k'
-    hash_dim = 16
-    db_type = "hash"
-    create_database(hash_model,dataset,hash_dim,db_type)
+    # 固定生成当前 app 使用的数据库
+    create_database("MLP", "flickr25k", 64, "hash")

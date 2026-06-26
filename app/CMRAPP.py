@@ -37,14 +37,11 @@ app = Flask(__name__)
 # 启用跨域资源共享（CORS），允许所有域名访问本API
 CORS(app)  # 参数：Flask应用实例
 
-# 全局变量声明（在整个应用生命周期内共享）
-# 初始化数据库
-# 配置
 config = Config(
     hash_model='MLP',
     dataset='flickr25k',  # 数据集名称
-    hash_dim=16,  # 哈希维度
-    db_type = "hash"
+    hash_dim=64,  # 哈希维度
+    db_type="hash",
 )
 # 创建数据库对象
 db = HashDatabase(config=config)

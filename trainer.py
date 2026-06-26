@@ -1283,16 +1283,23 @@ class Trainer:
         path4 = ckpt_path if ckpt_path else get_path(4)
         self.load_trained_model(path4)
         self.model.eval()
-        # with torch.no_grad():
-        #     results = evaluate_map(self.model, self.query_dataloader, self.retrieval_dataloader,
-        #                                     self.device, d_type=self.config.valid_d_type, )
-        #     for dim, res in results.items():
-        #         map_i2t = res["map_i2t"]
-        #         map_t2i = res["map_t2i"]
-        #         avg_map = (map_i2t + map_t2i) / 2
-        #         logging.info(f"{dim} bit Image-to-Text mAP: {map_i2t}")
-        #         logging.info(f"{dim} bit Text-to-Image mAP: {map_t2i}")
-        #         logging.info(f"{dim} bit average mAP: {avg_map}")
+        # 先计算一次 mAP，供日志和 app 模型 meta 使用
+        results = evaluate_map(
+            self.model,
+            self.query_dataloader,
+            self.retrieval_dataloader,
+            self.device,
+            d_type=self.config.valid_d_type,
+        )
+        map_i2t = None
+        map_t2i = None
+        for dim, res in results.items():
+            map_i2t = res["map_i2t"]
+            map_t2i = res["map_t2i"]
+            avg_map = (map_i2t + map_t2i) / 2
+            logging.info(f"{dim} bit Image-to-Text mAP: {map_i2t}")
+            logging.info(f"{dim} bit Text-to-Image mAP: {map_t2i}")
+            logging.info(f"{dim} bit average mAP: {avg_map}")
         # ================ 保存离线评估数据 ==================
         meta = save_eval_data(
             self.query_dataloader,
