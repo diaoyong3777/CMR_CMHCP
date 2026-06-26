@@ -3,7 +3,7 @@ import sys
 
 
 # 把要清理的目录写在这里，改这一行就行
-TARGET_DIR = r"C:\Users\dy\Desktop\CMR_BASE\results\temp"
+TARGET_DIR = r"./results/paper"
 
 
 def main() -> int:
