@@ -37,11 +37,6 @@ DATASET_STAGE_CONFIG = {
     "coco2017": dict(stage3_lr=1e-1, stage4_clip_lr=0, stage4_adapter_lr=0, stage4_projector_lr=1e-1),
 }
 
-# “4” 变体用于模拟传统端到端训练：不做前置阶段，直接在真实图文检索目标上联合优化。
-# 这里的 (-5-3-1) 表示 clip=1e-5、adapter=1e-3、projector=1e-1，训练 20 epoch。
-END_TO_END_STAGE4 = dict(clip_lr=1e-5, adapter_lr=1e-3, projector_lr=1e-1, epochs=20)
-
-
 # 阶段消融公共基础配置。
 # 注意：这里不放 stages，它们由具体实验变体决定。
 # dataset/hash_dim 仍通过 argparse 进入 Config。
@@ -87,14 +82,11 @@ DATASET_SPLITS = {
 
 
 # 变体名用于结果目录和 --only 参数。
-# 直接用数字命名，目录名就等于训练阶段序列，最省心也最容易对表。
+# 只保留三条都包含 Stage3/4 的路线，避免“无 Stage3 时 Stage4 需要重新调参”
+# 这类不公平比较。
 VARIANT_LABELS = {
-    "4": "4",
-    "1-4": "1-4",
     "1-3-4": "1-3-4",
-    "2-4": "2-4",
     "2-3-4": "2-3-4",
-    "1-2-4": "1-2-4",
     "1-2-3-4": "1-2-3-4",
 }
 
@@ -157,30 +149,6 @@ def make_stage2_direct_cls() -> dict:
     )
 
 
-def make_stage4_end_to_end() -> dict:
-    """传统端到端对照：直接训练 Stage 4，连续 20 epoch。
-
-    这个变体不加载 Stage 1/2/3 checkpoint，相当于让分类器和投影器在
-    真实图文哈希目标上一起学习，用来对照分阶段训练是否真的有帮助。
-    """
-
-    return dict(
-        enable=1,
-        load_pretrained_model=False,
-        epochs=END_TO_END_STAGE4["epochs"],
-        validate_freq=1,
-        clip_lr=END_TO_END_STAGE4["clip_lr"],
-        adapter_lr=END_TO_END_STAGE4["adapter_lr"],
-        LabelProjector_lr=END_TO_END_STAGE4["projector_lr"],
-        mAP_mode="real",
-        batch_size=64,
-        warmup_proportion=0.02,
-        b2=0.99,
-        initial_validate=True,
-        temperature=0.7,
-    )
-
-
 def make_stage3_label_projection(lr: float) -> dict:
     """Stage 3：使用真实标签训练 LabelProjector。
 
@@ -238,7 +206,7 @@ def make_result_dir(root: str, dataset: str, hash_dim_tag: str, variant: str) ->
 
 
 def build_experiments(args: argparse.Namespace) -> list[dict]:
-    """构造阶段消融的七个实验变体。
+    """构造阶段消融的三个实验变体。
 
     这里故意把变体定义放在本脚本里，而不是抽到公共配置文件：
     打开 run_stage_ablation.py 就能直接看到阶段消融表的全部实验来源。
@@ -249,28 +217,6 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
     stage_cfg = DATASET_STAGE_CONFIG[dataset]
 
     return [
-        dict(
-            name="4",
-            label=VARIANT_LABELS["4"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "4"),
-            stages={
-                4: make_stage4_end_to_end(),
-            },
-            pretrained_stage_aliases={},
-        ),
-        dict(
-            name="1-4",
-            label=VARIANT_LABELS["1-4"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "1-4"),
-            stages={
-                1: make_stage1_adapter_warmup(),
-                4: make_stage4_hash_calibration(stage_cfg),
-            },
-            # Stage4 默认读取 Stage2 分类器和 Stage3 投影器。
-            # 1-4 没有 Stage2/3，因此都从 Stage1 checkpoint 起步：
-            # 分类器用 Stage1 训练结果，投影器则使用 Stage1 checkpoint 中的随机初始化状态。
-            pretrained_stage_aliases={2: 1, 3: 1},
-        ),
         dict(
             name="1-3-4",
             label=VARIANT_LABELS["1-3-4"],
@@ -285,18 +231,6 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
             pretrained_stage_aliases={2: 1},
         ),
         dict(
-            name="2-4",
-            label=VARIANT_LABELS["2-4"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "2-4"),
-            stages={
-                # 无 Stage1 预热，所以 Stage2 的 adapter_lr 稍高。
-                2: make_stage2_direct_cls(),
-                4: make_stage4_hash_calibration(stage_cfg),
-            },
-            # 2-4 没有 Stage3，Stage4 的投影器从 Stage2 checkpoint 中的随机初始化状态起步。
-            pretrained_stage_aliases={3: 2},
-        ),
-        dict(
             name="2-3-4",
             label=VARIANT_LABELS["2-3-4"],
             result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "2-3-4"),
@@ -308,18 +242,6 @@ def build_experiments(args: argparse.Namespace) -> list[dict]:
                 4: make_stage4_hash_calibration(stage_cfg),
             },
             pretrained_stage_aliases={},
-        ),
-        dict(
-            name="1-2-4",
-            label=VARIANT_LABELS["1-2-4"],
-            result_dir=make_result_dir(args.root, dataset, hash_dim_tag, "1-2-4"),
-            stages={
-                1: make_stage1_adapter_warmup(),
-                2: make_stage2_from_stage1(),
-                4: make_stage4_hash_calibration(stage_cfg),
-            },
-            # 1-2-4 没有 Stage3，Stage4 的投影器从 Stage2 checkpoint 中的随机初始化状态起步。
-            pretrained_stage_aliases={3: 2},
         ),
         dict(
             name="1-2-3-4",

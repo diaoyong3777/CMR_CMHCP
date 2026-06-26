@@ -16,12 +16,8 @@
 
 | Variant | Stages | Meaning |
 | --- | --- | --- |
-| `4` | 4 | 传统端到端对照，Stage4 直接训练 20 epoch，学习率为 `-5-3-1` |
-| `1-4` | 1-4 | 只做 Adapter 预热，然后直接哈希校准 |
-| `1-3-4` | 1-3-4 | Adapter 预热 + 标签投影 + 哈希校准 |
-| `2-4` | 2-4 | 无 Stage1，Stage2 直接分类微调，然后哈希校准 |
-| `2-3-4` | 2-3-4 | 无 Stage1，Stage2 直接分类微调 + 标签投影 + 哈希校准 |
-| `1-2-4` | 1-2-4 | 分类两阶段完整，但不做标签投影 |
+| `1-3-4` | 1-3-4 | 无 Stage2 分类器整体微调 |
+| `2-3-4` | 2-3-4 | 无 Stage1 Adapter 预热，Stage2 直接分类微调 |
 | `1-2-3-4` | 1-2-3-4 | 完整流程 |
 
 ## 运行方式
@@ -112,7 +108,7 @@ python -m paper_experiments.run_stage_ablation
 只跑部分变体：
 
 ```bash
-python -m paper_experiments.run_stage_ablation --only 4 1-2-3-4
+python -m paper_experiments.run_stage_ablation --only 2-3-4 1-2-3-4
 ```
 
 临时切到 Flickr 做同一组阶段消融：
