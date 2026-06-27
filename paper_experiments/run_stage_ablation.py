@@ -24,8 +24,8 @@ from config import Config, normalize_hash_dim  # noqa: E402
 # 阶段消融论文表默认使用 COCO + 16bit。
 # 但脚本允许临时切到 flickr/nuswide 做验证，例如：
 #   python -m paper_experiments.run_stage_ablation --dataset flickr25k
-DEFAULT_STAGE_ABLATION_DATASET = "coco2017"
-STAGE_ABLATION_HASH_DIM = "16"
+DEFAULT_STAGE_ABLATION_DATASET = "nuswide"
+STAGE_ABLATION_HASH_DIM = "64"
 
 # 不同数据集采用项目日志中的当前最佳配置。
 # COCO：冻结分类器，只训 LabelProjector；
@@ -46,7 +46,7 @@ DATASET_STAGE_CONFIG = {
 # 这里显式写出来的字段，后续即使 config.py 默认值改了，也不会影响本脚本。
 # 这样做的目的不是完全摆脱 Config，而是锁住论文实验中最容易影响结果的关键项。
 BASE = dict(
-    seed=0,
+    seed=1,
     hash_model="MLP",
     # 损失权重为 [w_supcon, w_infonce, w_quant]。
     # 本脚本只做阶段消融，不做损失函数消融，因此固定这组权重。
@@ -163,7 +163,7 @@ def make_stage3_label_projection(lr: float) -> dict:
         epochs=5,
         validate_freq=1,
         LabelProjector_lr=lr,
-        mAP_mode="both",
+        mAP_mode="real",
         batch_size=64,
         warmup_proportion=0.02,
         b2=0.99,
@@ -335,7 +335,7 @@ def run_experiments(args: argparse.Namespace) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="运行论文阶段消融实验。")
-    parser.add_argument("--root", default=f"results/paper/stage_ablation")
+    parser.add_argument("--root", default=f"results/paper/stage_ablation2")
     parser.add_argument(
         "--dataset",
         choices=list(DATASET_STAGE_CONFIG),

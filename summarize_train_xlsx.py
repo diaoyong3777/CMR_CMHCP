@@ -13,7 +13,7 @@ STAGE_FILE_RE = re.compile(r"stage(\d+)_train\.xlsx$")
 def parse_args():
     parser = argparse.ArgumentParser()
     # parser.add_argument("--root", type=str, default="results/ablation_results/fast1")
-    parser.add_argument("--root", type=str, default="results/paper/stage_ablation")
+    parser.add_argument("--root", type=str, default="results/paper/stage_ablation2")
     parser.add_argument(
         "--stage",
         type=int,
