@@ -95,31 +95,29 @@ class CMRDataset(Dataset):
     # 获取文本
     def getText(self, idx):
         text = self.texts[idx]
-        # 如果是 numpy ndarray
+        # 新版 pkl 的 captions 是二维结构：
+        # self.texts[idx] 取出的是当前图片对应的描述列表，如 [caption1, caption2, ...]
         if isinstance(text, np.ndarray):
-            text = text.tolist()  # 转成list
-        # 多个描述则随机取一个描述【COCO一张图片对应有5段描述】
-        if isinstance(text, list) and len(text) > 0:
-            # text = random.choice(text)
-            text = text[0] # 取第一个描述
-        else:
-            # 如果不是列表或空数组，直接使用
-            text = str(text)
+            text = text.tolist()
+        # 多个描述固定取第一条，保持原实验逻辑不变
+        if isinstance(text, (list, tuple)):
+            text = text[0] if len(text) > 0 else ""
+        # 兜底转成字符串，保证 tokenize 输入稳定
+        text = str(text)
         raw_text = text
-
-        # tokenize分词返回一个列表，这里只有一个文本直接取元素即可
+        # tokenize 返回 [1, context_length]，这里只有单条文本，取第 0 条
         text = tokenize(text, context_length=self.context_length)[0]
         return text, raw_text
     # 获取标签
     def getLabel(self, idx):
         label = self.labels[idx]
-        label = torch.from_numpy(label).float()
+        # 新版 pkl 的 labels 是二维 np.ndarray: [样本数, 标签维度]
+        # self.labels[idx] 取出的是当前样本的一维 multi-hot 标签
+        label = torch.as_tensor(label, dtype=torch.float).view(-1)
         return label
     # 一次性获取所有样本的标签
     def getAllLabel(self):
-        labels = torch.zeros([self.__len__(), len(self.labels[0])], dtype=torch.float)
-        for i, item in enumerate(self.labels):
-            labels[i] = torch.from_numpy(item) # numpy转为tensor
+        labels = torch.as_tensor(np.asarray(self.labels), dtype=torch.float)
         return labels
     # 处理给定图文
     def getMyImage(self, image_path):
