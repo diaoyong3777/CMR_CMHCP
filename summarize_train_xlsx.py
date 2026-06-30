@@ -13,13 +13,13 @@ STAGE_FILE_RE = re.compile(r"stage(\d+)_train\.xlsx$")
 def parse_args():
     parser = argparse.ArgumentParser()
     # parser.add_argument("--root", type=str, default="results/ablation_results/fast1")
-    parser.add_argument("--root", type=str, default="results/paper/stage_ablation2")
+    parser.add_argument("--root", type=str, default="results/paper/stage_ablation")
     parser.add_argument(
         "--stage",
         type=int,
         nargs="*",
         default=None,
-        help="只汇总指定阶段；不传则自动汇总发现的全部阶段，例如 --stage 3 4",
+        help="只汇总指定阶段；不传则自动汇总发现的全部阶段，例如 --stage 2 3",
     )
     parser.add_argument(
         "--output",

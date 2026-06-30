@@ -2,27 +2,15 @@
 
 这个目录放论文正式实验入口，和探索性的 `ablation_experiments.py` 分开。
 
-当前原则：论文实验入口和探索脚本分开；正式脚本优先写得直接、清楚。
-主实验和超参数分析都把关键配置放在脚本顶部，方便后续改参数和查来源。
+当前论文流程已经从旧 `1-2-3-4` 简化为新三阶段：
 
-## 命名
+| Stage | Meaning |
+| --- | --- |
+| Stage 1 | CLIP + Adapter 多标签语义适配 |
+| Stage 2 | LabelProjector 标签哈希码本学习 |
+| Stage 3 | 图文预测分布下的哈希空间校准 |
 
-目录名用 `paper_experiments`，主要有两个好处：
-
-1. 一眼能看出这是论文实验
-2. 适合直接作为 Python package 导入
-
-阶段消融的变体命名：
-
-| Variant | Stages | Meaning |
-| --- | --- | --- |
-| `1-3-4` | 1-3-4 | 无 Stage2 分类器整体微调 |
-| `2-3-4` | 2-3-4 | 无 Stage1 Adapter 预热，Stage2 直接分类微调 |
-| `1-2-3-4` | 1-2-3-4 | 完整流程 |
-
-## 运行方式
-
-### 主实验
+## 主实验
 
 主实验固定当前最佳 config，运行 3 个数据集 × 3 种 bit：
 
@@ -46,17 +34,17 @@ python -m paper_experiments.run_main_results \
 
 默认学习率按数据集区分：
 
-| Dataset | Stage 3 projector lr | Stage 4 clip lr | Stage 4 adapter lr | Stage 4 projector lr |
+| Dataset | Stage 2 projector lr | Stage 3 clip lr | Stage 3 adapter lr | Stage 3 projector lr |
 | --- | --- | --- | --- | --- |
 | `flickr25k` | `1e-3` | `1e-8` | `1e-3` | `1e-6` |
 | `nuswide` | `1e-3` | `1e-8` | `1e-3` | `1e-6` |
 | `coco2017` | `1e-1` | `0` | `0` | `1e-1` |
 
-其中 `flickr25k` 和 `nuswide` 的 Stage 4 设置对应项目日志最后的
+其中 `flickr25k` 和 `nuswide` 的 Stage 3 设置对应项目日志旧写法中的
 `else=3-6-8`：结合网格实验结果，按
 `adapter=1e-3、projector=1e-6、clip=1e-8` 理解。
 
-### 超参数分析
+## 超参数分析
 
 超参数分析只扫描两组变量：
 
@@ -91,7 +79,15 @@ python -m paper_experiments.run_hyperparameter_analysis \
   --bit 64
 ```
 
-### 阶段消融
+## 阶段消融
+
+当前阶段消融只比较两条新三阶段路线：
+
+- `1-3`：跳过 Stage 2 标签码本预训练，Stage 3 从随机初始化的 LabelProjector 直接做图文校准；
+- `1-2-3`：完整三阶段流程。
+
+默认使用 `coco2017 + 16bit`。对 COCO 来说，Stage 2 和 Stage 3 都只训练
+`LabelProjector`，学习率均为 `1e-1`。
 
 先预览配置，不启动训练：
 
@@ -99,24 +95,22 @@ python -m paper_experiments.run_hyperparameter_analysis \
 python -m paper_experiments.run_stage_ablation --dry-run
 ```
 
-运行默认的 COCO 16bit 阶段消融：
+正式运行：
 
 ```bash
 python -m paper_experiments.run_stage_ablation
 ```
 
-只跑部分变体：
+只跑单个变体：
 
 ```bash
-python -m paper_experiments.run_stage_ablation --only 2-3-4 1-2-3-4
+python -m paper_experiments.run_stage_ablation --only 1-3
 ```
 
-临时切到 Flickr 做同一组阶段消融：
+临时切换数据集或 bit：
 
 ```bash
-python -m paper_experiments.run_stage_ablation --dataset flickr25k
+python -m paper_experiments.run_stage_ablation \
+  --dataset flickr25k \
+  --bit 64
 ```
-
-默认论文消融使用 `coco2017 + 16bit`；如果切换数据集，脚本会自动使用
-该数据集当前最佳 Stage3/Stage4 配置。
-

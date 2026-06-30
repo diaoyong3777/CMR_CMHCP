@@ -31,30 +31,30 @@ WQ_VALUES = [0, 0.001, 0.01, 0.1, 1]
 
 
 # 超参数分析需要有一个“基准最佳配置”，然后每次只改一个变量。
-# 这里和主实验保持一致：不同数据集使用各自当前最优的 Stage 3/4 设置。
+# 这里和主实验保持一致：不同数据集使用各自当前最优的新 Stage 2/3 设置。
 #
-# 来自项目日志最新结论：
-#   3阶段：coco 用 1e-1，其他数据集用 1e-3；
-#   4阶段：coco 用 clip=0、adapter=0、projector=1e-1；
-#   4阶段：flickr/nuswide 用 clip=1e-8、adapter=1e-3、projector=1e-6。
+# 来自项目日志最新结论，旧 Stage 2/3/4 已重编号为新 Stage 1/2/3：
+#   Stage 2：coco 用 1e-1，其他数据集用 1e-3；
+#   Stage 3：coco 用 clip=0、adapter=0、projector=1e-1；
+#   Stage 3：flickr/nuswide 用 clip=1e-8、adapter=1e-3、projector=1e-6。
 BEST_CONFIG = {
     "flickr25k": {
-        "stage3_lr": 1e-3,
-        "stage4_clip_lr": 1e-8,
-        "stage4_adapter_lr": 1e-3,
-        "stage4_projector_lr": 1e-6,
+        "stage2_projector_lr": 1e-3,
+        "stage3_clip_lr": 1e-8,
+        "stage3_adapter_lr": 1e-3,
+        "stage3_projector_lr": 1e-6,
     },
     "nuswide": {
-        "stage3_lr": 1e-3,
-        "stage4_clip_lr": 1e-8,
-        "stage4_adapter_lr": 1e-3,
-        "stage4_projector_lr": 1e-6,
+        "stage2_projector_lr": 1e-3,
+        "stage3_clip_lr": 1e-8,
+        "stage3_adapter_lr": 1e-3,
+        "stage3_projector_lr": 1e-6,
     },
     "coco2017": {
-        "stage3_lr": 1e-1,
-        "stage4_clip_lr": 0,
-        "stage4_adapter_lr": 0,
-        "stage4_projector_lr": 1e-1,
+        "stage2_projector_lr": 1e-1,
+        "stage3_clip_lr": 0,
+        "stage3_adapter_lr": 0,
+        "stage3_projector_lr": 1e-1,
     },
 }
 
@@ -98,11 +98,11 @@ def value_name(value: float) -> str:
 
 
 def make_stages(dataset: str, epochs: int, temperature: float) -> dict:
-    """生成完整四阶段训练配置。
+    """生成完整三阶段训练配置。
 
     超参数分析为了变量干净，每个 tp / wq 都从 Stage 1 重新训练。
     这样代价更高，但结论更好解释：每组结果只对应当前这一组配置。
-    如果后续想省时间，可以再改成加载公共 Stage 2 checkpoint。
+    如果后续想省时间，可以再改成加载公共 Stage 1 checkpoint。
     """
 
     best = BEST_CONFIG[dataset]
@@ -113,7 +113,8 @@ def make_stages(dataset: str, epochs: int, temperature: float) -> dict:
             "load_pretrained_model": False,
             "epochs": epochs,
             "validate_freq": 1,
-            "adapter_lr": 1e-3,
+            "clip_lr": 1e-5,
+            "adapter_lr": 1e-5,
             "batch_size": 64,
             "warmup_proportion": 0.02,
             "b2": 0.99,
@@ -123,32 +124,21 @@ def make_stages(dataset: str, epochs: int, temperature: float) -> dict:
             "load_pretrained_model": True,
             "epochs": epochs,
             "validate_freq": 1,
-            "clip_lr": 1e-5,
-            "adapter_lr": 1e-5,
-            "batch_size": 64,
-            "warmup_proportion": 0.02,
-            "b2": 0.99,
-        },
-        3: {
-            "enable": 1,
-            "load_pretrained_model": True,
-            "epochs": epochs,
-            "validate_freq": 1,
-            "LabelProjector_lr": best["stage3_lr"],
+            "LabelProjector_lr": best["stage2_projector_lr"],
             "mAP_mode": "both",
             "batch_size": 64,
             "warmup_proportion": 0.02,
             "b2": 0.99,
             "temperature": temperature,
         },
-        4: {
+        3: {
             "enable": 1,
             "load_pretrained_model": True,
             "epochs": epochs,
             "validate_freq": 1,
-            "clip_lr": best["stage4_clip_lr"],
-            "adapter_lr": best["stage4_adapter_lr"],
-            "LabelProjector_lr": best["stage4_projector_lr"],
+            "clip_lr": best["stage3_clip_lr"],
+            "adapter_lr": best["stage3_adapter_lr"],
+            "LabelProjector_lr": best["stage3_projector_lr"],
             "mAP_mode": "real",
             "batch_size": 64,
             "warmup_proportion": 0.02,
@@ -228,12 +218,12 @@ def print_preview(index: int, total: int, args: argparse.Namespace, exp: dict, r
     print(f"dataset: {args.dataset}")
     print(f"hash_bit: {args.bit}")
     print(f"result_dir: {result_dir}")
-    print(f"stage3_lr: {best['stage3_lr']}")
+    print(f"stage2_projector_lr: {best['stage2_projector_lr']}")
     print(
-        "stage4_lr: "
-        f"clip={best['stage4_clip_lr']}, "
-        f"adapter={best['stage4_adapter_lr']}, "
-        f"projector={best['stage4_projector_lr']}"
+        "stage3_lr: "
+        f"clip={best['stage3_clip_lr']}, "
+        f"adapter={best['stage3_adapter_lr']}, "
+        f"projector={best['stage3_projector_lr']}"
     )
     print(f"temperature: {exp['temperature']}")
     print(f"loss_weights: {exp['loss_weights']}")

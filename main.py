@@ -18,7 +18,7 @@ def get_args():
     parser.add_argument("--clip_model_path", type=str, default=None, help="CLIP本地权重路径；不传则自动下载/使用缓存的ViT-B/32")
 
     # 训练参数
-    parser.add_argument("--train_stage", type=int, default=None, choices=[0, 1, 2, 3, 4], help="训练阶段；0表示按stages顺序执行")
+    parser.add_argument("--train_stage", type=int, default=None, choices=[0, 1, 2, 3], help="训练阶段；0表示按stages顺序执行")
     parser.add_argument("--result_dir", type=str, default=None, help="训练结果以及后续测评路径")
     parser.add_argument("--epochs", type=int, default=None, help="训练轮数")
     parser.add_argument("--validate_freq", type=float, default=None, help="验证频率")
@@ -78,7 +78,7 @@ if __name__ == '__main__':
             trainer.train()
             trainer.finalize()
     elif config.mode == "test":
-        config.train_stage = 4
+        config.train_stage = 3
         config.mAP_mode = "real"
         # 初始化训练器
         trainer = Trainer(config)

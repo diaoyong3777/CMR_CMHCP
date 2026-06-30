@@ -82,10 +82,9 @@ cd app && python CMRAPP.py
 
 | 阶段 | 训练对象 | 损失函数 |
 | --- | --- | --- |
-| 1 | Adapter | EuclideanLoss（image -> label，text -> label） |
-| 2 | CLIP 顶层 + Adapter | EuclideanLoss |
-| 3 | LabelProjector | SupConLoss + InfoNCELoss + QuantizationLoss（label -> hash） |
-| 4 | LabelProjector（冻结阶段 2 分类器） | SupConLoss + InfoNCELoss + QuantizationLoss（image/text hash codes） |
+| 1 | CLIP + Adapter | EuclideanLoss（image -> label，text -> label） |
+| 2 | LabelProjector | SupConLoss + InfoNCELoss + QuantizationLoss（label -> hash） |
+| 3 | LabelProjector（默认加载阶段 1 分类器与阶段 2 projector） | SupConLoss + InfoNCELoss + QuantizationLoss（image/text hash codes） |
 
 `train_stage=0` 时，`main.py` 会按 `config.py` 中 `stages` 字典顺序串联启用的阶段，并在阶段之间加载上一阶段最佳检查点。也可以单独运行指定阶段。
 
@@ -93,7 +92,7 @@ cd app && python CMRAPP.py
 
 ### 损失函数：`loss.py`
 
-- **`EuclideanLoss`**：预测类别分数与 multi-hot 标签之间的 MSE，主要用于阶段 1 和阶段 2。
+- **`EuclideanLoss`**：预测类别分数与 multi-hot 标签之间的 MSE，主要用于阶段 1。
 - **`SupConLoss`**：监督对比损失，将共享至少一个标签的样本拉近。
 - **`InfoNCELoss`**：对称跨模态 InfoNCE，用于图像和文本对齐。
 - **`QuantizationLoss`**：L1 或 L2 量化损失，将连续码推向 -1/+1。

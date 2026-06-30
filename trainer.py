@@ -239,12 +239,6 @@ class Trainer:
         param_groups = []
 
         if self.config.train_stage == 1:
-            # 解冻哈希模块
-            for p in adapter_params:
-                p.requires_grad = True
-            param_groups += [{'params': adapter_params, 'lr': self.config.adapter_lr, 'name': 'adapter'}]
-
-        elif self.config.train_stage == 2:
             # ⚠️ 改为：只解冻 CLIP 的高层及投影层，冻结底层
             # 定义需要解冻的关键词列表（根据 ViT-B/32 的命名）
             # unfreeze_keywords = [
@@ -273,15 +267,15 @@ class Trainer:
                 {'params': adapter_params, 'lr': self.config.adapter_lr, 'name': 'adapter'}
             ]
 
-        elif self.config.train_stage == 3:
+        elif self.config.train_stage == 2:
             for p in self.model.LabelProjector.parameters():
                 p.requires_grad = True
             param_groups +=[
                 {'params': self.model.LabelProjector.parameters(), 'lr': self.config.LabelProjector_lr,'name':'LabelProjector'}, # label_mlp
             ]
 
-        elif self.config.train_stage == 4:
-            # 第 4 阶段沿用 stage 3 的调度方式，仍然交给 Adam 的 cosine 学习率策略。
+        elif self.config.train_stage == 3:
+            # 图文校准阶段沿用 projector 阶段的 Adam cosine 调度策略。
             clip_params = list(self.model.MultiLabelClassifier.clip.parameters())
             for p in clip_params:
                 p.requires_grad = self.config.clip_lr != 0
@@ -298,7 +292,7 @@ class Trainer:
         logit_scale_params = list(self.model.LogitScale.parameters())
         for p in logit_scale_params:
             p.requires_grad = False
-        if self.config.learnable_temperature and self.config.train_stage in {3, 4}:
+        if self.config.learnable_temperature and self.config.train_stage in {2, 3}:
             for p in logit_scale_params:
                 p.requires_grad = True
             param_groups += [{
@@ -310,7 +304,7 @@ class Trainer:
         self.optimizer = BertAdam(
             param_groups, # 要调节的参数组
             warmup=self.config.warmup_proportion,  # warmup比例
-            schedule='warmup_cosine',  # stage4 也改回和 stage3 一样的 cosine 调度
+            schedule='warmup_cosine',  # 图文校准阶段也使用和 projector 阶段一样的 cosine 调度
             b1=0.9, b2=self.config.b2, e=1e-8,  # Adam超参数
             t_total=len(self.train_dataloader) * self.config.epochs,  # 总训练步数
             # weight_decay=0.01, #self.config.weight_decay,  # 权重衰减
@@ -378,10 +372,14 @@ class Trainer:
         # 打印调度器信息
         logging.info(f"✅ 加载调度器: 线性预热{warmup_epochs}次 + 余弦退火{self.config.epochs - warmup_epochs-1}次")
         if self.config.train_stage == 1:
-            logging.info(f"   label_mlp_lr: {self.config.label_mlp_lr * 0.01:.2e} → {self.config.label_mlp_lr:.2e} → {1e-8}")
-        elif self.config.train_stage == 2:
             logging.info(f"   clip_lr: {self.config.clip_lr * 0.01:.2e} → {self.config.clip_lr:.2e} → {1e-8}")
             logging.info(f"   adapter_lr: {self.config.adapter_lr * 0.01:.2e} → {self.config.adapter_lr:.2e} → {1e-8}")
+        elif self.config.train_stage == 2:
+            logging.info(f"   LabelProjector_lr: {self.config.LabelProjector_lr * 0.01:.2e} → {self.config.LabelProjector_lr:.2e} → {1e-8}")
+        elif self.config.train_stage == 3:
+            logging.info(f"   clip_lr: {self.config.clip_lr * 0.01:.2e} → {self.config.clip_lr:.2e} → {1e-8}")
+            logging.info(f"   adapter_lr: {self.config.adapter_lr * 0.01:.2e} → {self.config.adapter_lr:.2e} → {1e-8}")
+            logging.info(f"   LabelProjector_lr: {self.config.LabelProjector_lr * 0.01:.2e} → {self.config.LabelProjector_lr:.2e} → {1e-8}")
         logging.info(f"   调度策略: [1-{warmup_epochs+1}]轮: 线性增长 → [{warmup_epochs+1}-{self.config.epochs}]轮: 余弦下降")
 
         return scheduler
@@ -395,7 +393,7 @@ class Trainer:
 
         # 总损失
         [w_supcon,w_infonce,w_quant] = self.config.loss_weights
-        use_learnable_temperature = self.config.learnable_temperature and self.config.train_stage in {3, 4}
+        use_learnable_temperature = self.config.learnable_temperature and self.config.train_stage in {2, 3}
         if use_learnable_temperature:
             logit_scale = self.model.LogitScale()
             temperature = 1.0 / logit_scale
@@ -403,7 +401,7 @@ class Trainer:
             loss_dict["logit_scale"] = logit_scale
         else:
             temperature = self.config.temperature
-            if self.config.temperature_end is not None and self.config.train_stage in {3, 4}:
+            if self.config.temperature_end is not None and self.config.train_stage in {2, 3}:
                 if self.config.temperature <= 0 or self.config.temperature_end <= 0:
                     raise ValueError("temperature and temperature_end must be positive")
                 if self.config.temperature_schedule not in ["linear", "cosine"]:
@@ -428,28 +426,6 @@ class Trainer:
             loss_dict["text_mse_loss"] = loss_txt
 
         elif self.config.train_stage == 2:
-            images = output_dict["image_class"]
-            texts = output_dict["text_class"]
-            w_text = self.config.w_text
-            # 临时恢复旧逻辑：adapter 输出直接按 0/1 语义向量回归。
-            loss_img = ((images - labels.float()) ** 2).mean()
-            loss_txt = ((texts - labels.float()) ** 2).mean()
-            loss = loss_img + w_text * loss_txt
-            loss_dict["image_mse_loss"] = loss_img
-            loss_dict["text_mse_loss"] = loss_txt
-            # # 约束
-            # for d in self.config.hash_dim_list:
-            #     images = output_dict["image_hash"][d]
-            #     texts = output_dict["text_hash"][d]
-            #     features = torch.cat([images, texts], dim=0)  # [2N, D]
-            #     labels_concat = torch.cat([labels, labels], dim=0)  # [2N, C]
-            #     loss_supcon = SupConLoss(temperature=temperature)(features, labels_concat)
-            #     loss_infonce = InfoNCELoss(temperature=temperature)(images, texts)
-            #     loss_quant = QuantizationLoss(mode=mode)(images, ) + QuantizationLoss(mode=mode)(texts, )
-            #     loss += w_supcon * loss_supcon + w_infonce * loss_infonce + w_quant * loss_quant
-
-
-        elif self.config.train_stage == 3:
             loss = 0
             for d in self.config.hash_dim_list:
                 # 直接原始标签压缩
@@ -480,7 +456,7 @@ class Trainer:
 
 
 
-        elif self.config.train_stage == 4:
+        elif self.config.train_stage == 3:
             loss = 0
             for d in self.config.hash_dim_list:
                 images = output_dict["image_hash"][d]
@@ -554,7 +530,7 @@ class Trainer:
     def train_one_epoch(self,epoch, validation_schedule=None):
         # 训练模式
         self.model.train()
-        if self.config.train_stage == 4 and self.config.adapter_lr == 0:
+        if self.config.train_stage == 3 and self.config.adapter_lr == 0:
             # Adapter 不训练时固定 dropout/BN 行为；adapter_lr>0 时保持 train 模式。
             self.model.MultiLabelClassifier.eval()
         validation_schedule = validation_schedule or {}
@@ -576,7 +552,7 @@ class Trainer:
             labels = labels.to(self.device)
             if (self.config.temperature_end is not None
                     and not self.config.learnable_temperature
-                    and self.config.train_stage in {3, 4}):
+                    and self.config.train_stage in {2, 3}):
                 total_steps = self.config.epochs * len(self.train_dataloader)
                 global_step = (epoch - 1) * len(self.train_dataloader) + step
                 self.temperature_progress = global_step / max(total_steps - 1, 1)
@@ -595,10 +571,10 @@ class Trainer:
                 sample_correct_txt += (txt_pred == labels).all(dim=1).sum().item()
                 sample_total += labels.size(0)
             # # 更新缓冲区
-            # if self.config.train_stage == 3:
+            # if self.config.train_stage == 2:
             #     for d in self.config.hash_dim_list:
             #         self.lhbuf[d][idxs] = output_dict["label_hash"][d].detach()
-            # if self.config.train_stage == 4:
+            # if self.config.train_stage == 3:
             #     for d in self.config.hash_dim_list:
             #         self.ihbuf[d][idxs] = output_dict["image_hash"][d].detach()
             #         self.thbuf[d][idxs] = output_dict["text_hash"][d].detach()
@@ -612,7 +588,7 @@ class Trainer:
             loss_dict["total_loss"].backward()  # 计算梯度
             self.optimizer.step()  # 更新参数
             # 累积 epoch loss（detach，避免显存泄漏）【把 Tensor 从计算图中“摘”下来，只保留数值，不再参与反向传播。】
-            if self.config.learnable_temperature and self.config.train_stage in {3, 4}:
+            if self.config.learnable_temperature and self.config.train_stage in {2, 3}:
                 with torch.no_grad():
                     max_logit_scale = math.log(1.0 / 0.7)
                     self.model.LogitScale.logit_scale.clamp_(max=max_logit_scale)
@@ -637,7 +613,7 @@ class Trainer:
                 )
                 self.validate()
                 self.model.train()
-                if self.config.train_stage == 4 and self.config.adapter_lr == 0:
+                if self.config.train_stage == 3 and self.config.adapter_lr == 0:
                     self.model.MultiLabelClassifier.eval()
                 self.epoch = epoch
 
@@ -683,7 +659,7 @@ class Trainer:
         self.train_epoch_list.append(epoch)
         self.train_loss_list.append(avg_loss)
         logging.info(f"Epoch {epoch} train average loss: {avg_loss['total_loss']:.4f}")
-        if self.config.learnable_temperature and self.config.train_stage in {3, 4} and self.epoch_temperature_trace:
+        if self.config.learnable_temperature and self.config.train_stage in {2, 3} and self.epoch_temperature_trace:
             tp_values = self.epoch_temperature_trace
             logging.info(
                 f"[tp_trace] epoch={epoch} "
@@ -728,27 +704,16 @@ class Trainer:
                 return self.config.pretrained_model_paths[stage]
             return self.config.stage_model_paths[stage]
 
-        # ======== Stage 1: 多标签分类 ========
+        # ======== Stage 1: CLIP + Adapter 多标签分类 ========
         if self.config.train_stage == 1:
-            logging.info("Stage 1: 多标签分类-适配器训练")
-            if self.config.load_pretrained_model:
-                path = get_path(3)
-                self.load_trained_model(path,"LabelProjector")
-        # ========= Stage 2: 多标签分类整体微调 =========
+            logging.info("Stage 1: CLIP + Adapter 多标签分类训练")
+        # ========= Stage 2: 标签映射 =========
         elif self.config.train_stage == 2:
-            logging.info("Stage 2: 多标签分类-整体训练")
-            # 加载 Stage 1 训练好的模型
+            logging.info("Stage 2: 标签映射")
             if self.config.load_pretrained_model:
                 path = get_path(1)
-                self.load_trained_model(path)
-        # ========= Stage 3: 标签映射 =========
-        elif self.config.train_stage == 3:
-            logging.info("Stage 3: 标签映射")
-            # 加载 Stage 2 训练好的模型
-            if self.config.load_pretrained_model:
-                path = get_path(2)
                 self.load_trained_model(path, "MultiLabelClassifier")
-                # ===== 添加这行：冻结分类器的 BatchNorm 行为 =====
+                # 冻结分类器的 BatchNorm/Dropout 行为。
                 self.model.MultiLabelClassifier.eval()
             # # 随机初始化标签缓冲区
             # self.lbuf = self.train_dataloader.dataset.getAllLabel().float().to(self.device, non_blocking=True)
@@ -756,16 +721,21 @@ class Trainer:
             #     d: torch.randn(self.config.train_num, d).to(self.device, non_blocking=True)
             #     for d in self.config.hash_dim_list
             # }
-        elif self.config.train_stage == 4:
-            logging.info("Stage 4: 图文哈希空间校准")
+        # ========= Stage 3: 图文哈希空间校准 =========
+        elif self.config.train_stage == 3:
+            logging.info("Stage 3: 图文哈希空间校准")
             if self.config.load_pretrained_model:
-                # 正式第 4 阶段沿用阶段 2 的分类器，并从阶段 3 的标签投影器继续校准。
-                path2 = get_path(2)
-                self.load_trained_model(path2, "MultiLabelClassifier")
-                path3 = get_path(3)
-                self.load_trained_model(path3, "LabelProjector")
-                if self.config.learnable_temperature:
-                    self.load_trained_model(path3, "LogitScale")
+                # 最终校准阶段沿用 Stage 1 的分类器。
+                # 阶段消融 1-3 会跳过 Stage 2，此时 projector 保持随机初始化后直接训练。
+                path1 = get_path(1)
+                self.load_trained_model(path1, "MultiLabelClassifier")
+                if getattr(self.config, "load_stage2_projector", True):
+                    path2 = get_path(2)
+                    self.load_trained_model(path2, "LabelProjector")
+                    if self.config.learnable_temperature:
+                        self.load_trained_model(path2, "LogitScale")
+                else:
+                    logging.info("Stage 3: 跳过 Stage 2 LabelProjector 加载，直接训练随机初始化 projector")
             # # 随机初始化图像哈希码缓冲区，形状[训练样本数, 位数]
             # self.ihbuf = {
             #     d: torch.randn(self.config.train_num, d).to(self.device, non_blocking=True)
@@ -799,7 +769,7 @@ class Trainer:
         self.load_optimizer()
         if (self.config.temperature_end is not None
                 and not self.config.learnable_temperature
-                and self.config.train_stage in {3, 4}):
+                and self.config.train_stage in {2, 3}):
             logging.info(
                 f"temperature schedule: {self.config.temperature} -> "
                 f"{self.config.temperature_end} ({self.config.temperature_schedule})"
@@ -815,7 +785,7 @@ class Trainer:
             logging.info("--- Initial validation at epoch 0.0 before training ---")
             self.validate()
             self.model.train()
-            if self.config.train_stage == 4 and self.config.adapter_lr == 0:
+            if self.config.train_stage == 3 and self.config.adapter_lr == 0:
                 self.model.MultiLabelClassifier.eval()
 
         # 循环训练所有epoch
@@ -1027,7 +997,7 @@ class Trainer:
         if self.config.need_valid_loss:
             self.compute_val_loss()
 
-        if self.config.train_stage == 1 or self.config.train_stage == 2:
+        if self.config.train_stage == 1:
 
             # 验证集精度
             bit_correct_img = 0
@@ -1109,8 +1079,8 @@ class Trainer:
                 # 监控模型输出性能
                 self.monitor_model()
                 self.monitor_custom_pair()
-        elif self.config.train_stage == 3 or self.config.train_stage == 4:
-            if self.config.train_stage == 3:
+        elif self.config.train_stage == 2 or self.config.train_stage == 3:
+            if self.config.train_stage == 2:
                 mAP_mode = getattr(self.config, "mAP_mode", "label")
                 if mAP_mode not in ["label", "real", "both"]:
                     raise ValueError(f"Unknown mAP_mode: {mAP_mode}")
@@ -1280,8 +1250,8 @@ class Trainer:
             if stage in self.config.pretrained_model_paths:
                 return self.config.pretrained_model_paths[stage]
             return self.config.stage_model_paths[stage]
-        path4 = ckpt_path if ckpt_path else get_path(4)
-        self.load_trained_model(path4)
+        path3 = ckpt_path if ckpt_path else get_path(3)
+        self.load_trained_model(path3)
         self.model.eval()
         # 先计算一次 mAP，供日志和 app 模型 meta 使用
         results = evaluate_map(
@@ -1526,14 +1496,14 @@ class Trainer:
         end_datetime = datetime.datetime.now()
         logging.info(f"训练结束时间: {end_datetime.strftime('%Y-%m-%d_%H:%M:%S')}")
         logging.info(f"训练总耗时: {end_datetime - self.start_datetime}")
-        if self.config.train_stage == 1 or self.config.train_stage == 2:
+        if self.config.train_stage == 1:
             logging.info(f"最佳 acc_img: {self.best_sample_acc_img}")
             logging.info(f"最佳 acc_txt: {self.best_sample_acc_txt}")
             logging.info(f"最佳epoch: {self.best_acc_epoch}, 最佳平均acc: {self.best_sample_acc_avg}")
 
-        elif self.config.train_stage == 3 or self.config.train_stage == 4:
+        elif self.config.train_stage == 2 or self.config.train_stage == 3:
             mAP_mode = getattr(self.config, "mAP_mode", "real")
-            is_label_projector_stage = self.config.train_stage == 3
+            is_label_projector_stage = self.config.train_stage == 2
             if is_label_projector_stage and mAP_mode in ["label", "both"]:
                 logging.info(f"最佳label_mAP epoch: {self.best_label_epoch}, 最佳label平均mAP: {self.best_label_avg_map}")
                 logging.info(f"最佳label总体epoch: {self.best_label_overall_epoch}, 最佳label总体平均mAP: {self.best_label_overall_avg_map}")

@@ -30,30 +30,30 @@ HASH_BITS = [16, 32, 64]
 # 每个数据集当前采用的最佳关键配置。
 # 后续如果重新调参，只需要优先改这里，不用到训练逻辑里翻。
 #
-# 来自项目日志最新结论：
-#   3阶段：coco 用 1e-1，其他数据集用 1e-3；
-#   4阶段：coco 冻结分类器，只训 projector=1e-1；
-#   4阶段：flickr/nuswide 使用 clip=1e-8、adapter=1e-3、projector=1e-6。
-# 日志最后写的 else=3-6-8，结合前面的网格实验，这里按
+# 来自项目日志最新结论，旧 Stage 2/3/4 已重编号为新 Stage 1/2/3：
+#   Stage 2：coco 用 1e-1，其他数据集用 1e-3；
+#   Stage 3：coco 冻结分类器，只训 projector=1e-1；
+#   Stage 3：flickr/nuswide 使用 clip=1e-8、adapter=1e-3、projector=1e-6。
+# 日志旧写法中的 else=3-6-8，结合前面的网格实验，这里按
 # adapter=1e-3、projector=1e-6、clip=1e-8 理解。
 BEST_CONFIG = {
     "flickr25k": {
-        "stage3_lr": 1e-3,
-        "stage4_clip_lr": 1e-8,
-        "stage4_adapter_lr": 1e-3,
-        "stage4_projector_lr": 1e-6,
+        "stage2_projector_lr": 1e-3,
+        "stage3_clip_lr": 1e-8,
+        "stage3_adapter_lr": 1e-3,
+        "stage3_projector_lr": 1e-6,
     },
     "nuswide": {
-        "stage3_lr": 1e-3,
-        "stage4_clip_lr": 1e-8,
-        "stage4_adapter_lr": 1e-3,
-        "stage4_projector_lr": 1e-6,
+        "stage2_projector_lr": 1e-3,
+        "stage3_clip_lr": 1e-8,
+        "stage3_adapter_lr": 1e-3,
+        "stage3_projector_lr": 1e-6,
     },
     "coco2017": {
-        "stage3_lr": 1e-1,
-        "stage4_clip_lr": 0,
-        "stage4_adapter_lr": 0,
-        "stage4_projector_lr": 1e-1,
+        "stage2_projector_lr": 1e-1,
+        "stage3_clip_lr": 0,
+        "stage3_adapter_lr": 0,
+        "stage3_projector_lr": 1e-1,
     },
 }
 
@@ -88,13 +88,12 @@ COMMON_CONFIG = {
 # ==================== 2. 训练阶段配置 ====================
 
 def make_stages(dataset: str, epochs: int) -> dict:
-    """生成完整四阶段训练配置。
+    """生成完整三阶段训练配置。
 
-    这里不做复杂封装，只把四个阶段按训练顺序写清楚：
-    1. 先训练 Adapter，让 CLIP 特征能预测多标签语义；
-    2. 再小学习率微调 CLIP + Adapter；
-    3. 用真实标签训练 LabelProjector，建立标签到哈希空间的映射；
-    4. 冻结分类器，只校准 LabelProjector，使其适配真实图文预测分布。
+    这里不做复杂封装，只把三个阶段按训练顺序写清楚：
+    1. 直接训练 CLIP + Adapter，让图文特征能预测多标签语义；
+    2. 用真实标签训练 LabelProjector，建立标签到哈希空间的映射；
+    3. 用真实图文预测分布校准最终哈希空间。
     """
 
     best = BEST_CONFIG[dataset]
@@ -105,7 +104,8 @@ def make_stages(dataset: str, epochs: int) -> dict:
             "load_pretrained_model": False,
             "epochs": epochs,
             "validate_freq": 1,
-            "adapter_lr": 1e-3,
+            "clip_lr": 1e-5,
+            "adapter_lr": 1e-5,
             "batch_size": 64,
             "warmup_proportion": 0.02,
             "b2": 0.99,
@@ -115,40 +115,29 @@ def make_stages(dataset: str, epochs: int) -> dict:
             "load_pretrained_model": True,
             "epochs": epochs,
             "validate_freq": 1,
-            "clip_lr": 1e-5,
-            "adapter_lr": 1e-5,
-            "batch_size": 64,
-            "warmup_proportion": 0.02,
-            "b2": 0.99,
-        },
-        3: {
-            "enable": 1,
-            "load_pretrained_model": True,
-            "epochs": epochs,
-            "validate_freq": 1,
-            "LabelProjector_lr": best["stage3_lr"],
+            "LabelProjector_lr": best["stage2_projector_lr"],
             "mAP_mode": "both",
             "batch_size": 64,
             "warmup_proportion": 0.02,
             "b2": 0.99,
             "temperature": COMMON_CONFIG["temperature"],
         },
-        4: {
+        3: {
             "enable": 1,
             "load_pretrained_model": True,
             "epochs": epochs,
             "validate_freq": 1,
-            # Stage 4 是最终哈希校准。
+            # Stage 3 是最终哈希校准。
             # coco 仍然冻结分类器；flickr/nuswide 根据最新实验小幅解冻分类器。
-            "clip_lr": best["stage4_clip_lr"],
-            "adapter_lr": best["stage4_adapter_lr"],
-            "LabelProjector_lr": best["stage4_projector_lr"],
+            "clip_lr": best["stage3_clip_lr"],
+            "adapter_lr": best["stage3_adapter_lr"],
+            "LabelProjector_lr": best["stage3_projector_lr"],
             "mAP_mode": "real",
             "batch_size": 64,
             "warmup_proportion": 0.02,
             "b2": 0.99,
-            # 先验证 epoch 0，可以保留 Stage 3 已经很好的结果，
-            # 避免 Stage 4 如果负优化时把最佳点漏掉。
+            # 先验证 epoch 0，可以保留 Stage 2 已经很好的结果，
+            # 避免 Stage 3 如果负优化时把最佳点漏掉。
             "initial_validate": True,
             "temperature": COMMON_CONFIG["temperature"],
         },
@@ -180,12 +169,12 @@ def print_preview(index: int, total: int, dataset: str, bit: int, result_dir: Pa
     print(f"dataset: {dataset}")
     print(f"hash_bit: {bit}")
     print(f"result_dir: {result_dir}")
-    print(f"stage3_lr: {best['stage3_lr']}")
+    print(f"stage2_projector_lr: {best['stage2_projector_lr']}")
     print(
-        "stage4_lr: "
-        f"clip={best['stage4_clip_lr']}, "
-        f"adapter={best['stage4_adapter_lr']}, "
-        f"projector={best['stage4_projector_lr']}"
+        "stage3_lr: "
+        f"clip={best['stage3_clip_lr']}, "
+        f"adapter={best['stage3_adapter_lr']}, "
+        f"projector={best['stage3_projector_lr']}"
     )
     print("stages:")
     for stage_id, stage_cfg in stages.items():

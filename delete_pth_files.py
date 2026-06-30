@@ -3,7 +3,7 @@ import sys
 
 
 # 把要清理的目录写在这里，改这一行就行
-TARGET_DIR = r"./results/paper"
+TARGET_DIR = r"./results/"
 
 
 def main() -> int:
