@@ -39,7 +39,7 @@ class Config:
     """参数配置类"""
 
     # ============ 数据配置 ============
-    dataset: str = "flickr25k" # 数据集：flickr25k, coco2017, nuswide
+    dataset: str = "mirflickr25k" # 数据集：mirflickr25k, coco2017, nuswide
 
     pkl_file: str = field(init=False) # 不直接初始化，后续根据数据集动态生成。
     images_dir: str = field(init=False)
@@ -56,15 +56,7 @@ class Config:
 
     # ============ 训练次数控制 ============
     train_stage: int = 0  # 训练阶段：1, 2, 3, 0；0 表示按 stages 顺序执行
-    stages: dict = field(default_factory=lambda: {
-        1: dict(enable=1, load_pretrained_model=False,epochs=5, validate_freq=1, clip_lr=1e-5, adapter_lr=1e-5,batch_size=64,warmup_proportion=0.02,b2=0.99),
-        2: dict(enable=1, load_pretrained_model=True,epochs=5, validate_freq=1, LabelProjector_lr=1e-1,
-                mAP_mode="both", batch_size=64,warmup_proportion=0.02,b2=0.99,temperature=0.7),
-        3: dict(enable=1, load_pretrained_model=True, epochs=5, validate_freq=1, clip_lr=0, adapter_lr=0,
-                LabelProjector_lr=1e-1,
-                mAP_mode="real", batch_size=64, warmup_proportion=0.02,
-                b2=0.99, initial_validate=False, temperature=0.7),
-    })
+    stages: dict | None = None  # None 时根据数据集生成默认三阶段配置
     epochs: int = 10  # 训练轮次：10, 20, 30, 40, 50, 100
     validate_freq: float = 3  # validate frequency; >=1 means every N epochs, 0<N<1 means fractions such as 0.5 epoch
 
@@ -72,19 +64,20 @@ class Config:
     hash_model: str = 'MLP' # 哈希模块：MLP, DCHMT,VotingHash,VotingHashConv
     clip_model_path: str | None = None  # CLIP本地权重路径；None时使用ViT-B/32自动下载/缓存
     hash_dim: int | str | list = 16  # 外部哈希维度入口：可传 16、[16, 32] 或 "16,32"
-    hash_dim_list: list = field(init=False)   # 内部派生字段，兼容现有多输出训练逻辑
+    hash_dim_list: list | None = None   # 兼容外部实验脚本直接传 hash_dim_list=[16]
     collab_dim: int = None # 协同码维度
     batch_size: int = 64  # 批量大小：16, 32, 64, 128（结合数据集、epoch、显存）【小一点好】
 
-    temperature: float = 1  # InfoNCE温度：0.07, 0.1, 0.5, 1【小了大了反而变差】
+    temperature: float = 0.4  # InfoNCE温度：0.07, 0.7, 1【小了大了反而变差】
     temperature_end: float | None = None  # 阶段内温度终点；None表示固定使用temperature
     temperature_schedule: str = "cosine"  # 阶段内温度变化方式：linear, cosine
     learnable_temperature: bool = False  # 是否按 CLIP 风格学习 logit scale；False 时保持旧代码固定温度行为
     temperature_lr: float = 0  # 可学习温度参数的学习率
     margin: float = 4  # CE margin：0, 1, 10,100, sqrt(2dim)【拉远负样本距离】
-    quant_mode: str = 'l1'  # 量化模式：'l1', 'l2'【l1更稳定】
+    pos_margin: float = 0.1  # HardPositiveSupConLoss 的正样本难例阈值 m
+    quant_mode: str = 'l2'  # 量化模式：'l1', 'l2'
     supcon_similarity_type: str = "relative"  # SupCon正样本权重：relative, relative_sum, jaccard, jaccard+1
-    loss_weights: list = field(default_factory=lambda: [1,0.0,0.1])  # 损失权重[w_supcon,w_infonce,w_quant]
+    loss_weights: list = field(default_factory=lambda: [1,0,0.1])  # 损失权重[w_supcon,w_infonce,w_quant]
     w_text: float = 1 # 文本权重
     dropout: float = 0.  # Dropout：0.1, 0.2, 0.3, 0.4, 0.5【小一点好】
 
@@ -97,7 +90,7 @@ class Config:
     # use_scheduler: bool = True  # 是否使用学习率调度器【epochs大的时候再开比较好】
 
     # ============ 训练监控配置 ============
-    mAP_mode: str = "label"  # mAP评估模式：label=标签码本，real=真实图文检索，both=3阶段同时验证两者
+    mAP_mode: str = "real"  # mAP评估模式：label=标签码本，real=真实图文检索，both=3阶段同时验证两者
     valid_d_type: str = "hamming"  # 验证时的距离类型【hamming, cosine, euclidean,rel】
     initial_validate: bool = False  # 是否在训练前记录 epoch 0 的初始验证结果
     need_tensorboard: bool = False  # 是否需要tensorboard
@@ -134,7 +127,7 @@ class Config:
     d_type: str = "hamming" # 评估时的距离类型 【hamming, cosine, euclidean,rel】
 
     # ============ 随机种子 ============
-    seed: int = 1
+    seed: int = 0
 
 
     # ============ app【相对于app目录下】 ===============
@@ -173,11 +166,15 @@ class Config:
     def __post_init__(self):
         self._setup_hash_dim()
         self._setup_dataset()
+        self._setup_stages()
         self._setup_paths()
         # self.setup_seed()
 
     def _setup_hash_dim(self):
-        self.hash_dim_list = normalize_hash_dim(self.hash_dim)
+        if self.hash_dim_list is None:
+            self.hash_dim_list = normalize_hash_dim(self.hash_dim)
+        else:
+            self.hash_dim_list = normalize_hash_dim(self.hash_dim_list)
         # hash_dim 保留为主 bit，供 App、单 bit 文件名和旧逻辑使用；
         # 完整 bit 列表放在内部字段 hash_dim_list 中供训练循环使用。
         self.hash_dim = self.hash_dim_list[0]
@@ -189,8 +186,8 @@ class Config:
 
     # 数据集调整
     def _setup_dataset(self):
-        if self.dataset == "flickr25k":
-            self.pkl_file = "pkl_dataset/flickr25k.pkl"
+        if self.dataset in ["mirflickr25k"]:
+            self.pkl_file = "pkl_dataset/mirflickr25k.pkl"
             self.images_dir = "/hy-tmp/mirflickr25k"
             self.label_dim = 24
             self.query_num = self.query_num or 5000
@@ -214,6 +211,61 @@ class Config:
             self.retrieval_num = 20000 if self.dataset == "coco2017R20k" else None
         else:
             raise ValueError(f"Unknown dataset: {self.dataset}")
+
+    def _setup_stages(self):
+        """外部没有提供 stages 时，根据数据集生成默认三阶段配置。"""
+        if self.stages is not None:
+            return
+
+        # COCO 使用较大的 Stage 3 projector 学习率，其余数据集默认使用 1e-4。
+        stage3_projector_lr = {
+            "coco2017": 1e-1,
+            "coco2017R20k": 1e-1,
+        }.get(self.dataset, 1e-4)
+
+        self.stages = {
+            1: dict(
+                enable=1,
+                load_pretrained_model=False,
+                epochs=5,
+                validate_freq=1,
+                clip_lr=1e-5,
+                LabelProjector_lr=0,
+                adapter_lr=1e-3,
+                batch_size=64,
+                warmup_proportion=0.02,
+                b2=0.99,
+            ),
+            2: dict(
+                enable=1,
+                load_pretrained_model=True,
+                epochs=5,
+                validate_freq=1,
+                clip_lr=0,
+                adapter_lr=0,
+                LabelProjector_lr=1e-2,
+                mAP_mode="both",
+                batch_size=64,
+                warmup_proportion=0.02,
+                b2=0.99,
+                temperature=0.4,
+            ),
+            3: dict(
+                enable=1,
+                load_pretrained_model=True,
+                epochs=5,
+                validate_freq=1,
+                clip_lr=0,
+                adapter_lr=0,
+                LabelProjector_lr=stage3_projector_lr,
+                mAP_mode="real",
+                batch_size=64,
+                warmup_proportion=0.02,
+                b2=0.99,
+                initial_validate=True,
+                temperature=0.4,
+            ),
+        }
 
     # 根据数据集和哈希比特数 动态生成路径
     def _setup_paths(self):

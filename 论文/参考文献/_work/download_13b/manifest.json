@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "generated_at": "2026-07-26T09:16:31.613Z",
+  "request": {
+    "topic": "",
+    "title": "Fast Discrete Cross-Modal Hashing With Regressing From Semantic Labels",
+    "dois": [],
+    "pdf_url": "https://arxiv.org/pdf/1810.00644",
+    "si_requested": false,
+    "language_override": "",
+    "route_override": "",
+    "source_url": "",
+    "api_fallback_web": null,
+    "api_fallback_web_for": [],
+    "no_api_fallback_web_for": []
+  },
+  "summary": {
+    "total": 1,
+    "downloaded": 1,
+    "seconds": 0.7
+  },
+  "results": [
+    {
+      "title": "Fast Discrete Cross-Modal Hashing With Regressing From Semantic Labels",
+      "status": "open_access_downloaded",
+      "provider": "direct_url",
+      "accessMode": "open_access",
+      "ok": true,
+      "file": "C:\\Users\\dy\\Desktop\\CMR_BASE\\论文\\参考文献\\_work\\download_13b\\PDFs\\Fast_Discrete_Cross-Modal_Hashing_With_Regressing_From_Semantic_Labels.pdf",
+      "bytes": 864299,
+      "sha256": "a3b202cbe1a1afcb9fa50df84555386a4cd9d32dcfb7a0bb03874563d499c50a",
+      "contentType": "application/pdf",
+      "format": "pdf",
+      "source": "https://arxiv.org/pdf/1810.00644",
+      "si_requested": false
+    }
+  ]
+}

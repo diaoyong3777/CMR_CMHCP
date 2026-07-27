@@ -171,7 +171,7 @@ class PairwiseCosineMarginLoss(nn.Module):
 
     def forward(self, features, labels):
         if features.shape[0] == 0:
-            return torch.tensor(0.0, device=features.device)
+            return features.sum() * 0.0
 
         z = F.normalize(features, dim=1)
         sim = torch.matmul(z, z.t())
@@ -193,7 +193,7 @@ class PairwiseCosineMarginLoss(nn.Module):
 
         return pos_loss + self.neg_weight * neg_loss
 
-# 量化损失
+
 class HardPositiveSupConLoss(nn.Module):
     """
     保留 SupCon 的 softmax 框架，但把额外目标概率优先补给更远的正样本。
@@ -237,10 +237,11 @@ class HardPositiveSupConLoss(nn.Module):
 
         valid = pos_mask.any(dim=1)
         if not valid.any():
-            return sim.new_tensor(0.0)
+            # 保留零梯度计算图，避免该损失单独使用时 backward() 失败。
+            return sim.sum() * 0.0
         return loss_per_sample[valid].mean()
 
-
+# 量化损失
 class QuantizationLoss(nn.Module):
     """
     Quantization Loss (Flexible Version)
@@ -248,7 +249,7 @@ class QuantizationLoss(nn.Module):
     功能：
     1. 支持 L1 / L2
     2. 支持三种量化目标：
-        - 默认 sign(z)
+        - 默认以 0 为阈值生成 {-1, +1} 目标
         - 自定义 q_fn(z)
         - 外部传入 target code b
     3. 支持多种 reduction 策略：
@@ -286,7 +287,8 @@ class QuantizationLoss(nn.Module):
             b = target.detach()
         else:
             if self.q_fn is None:
-                b = torch.sign(z).detach()
+                # 与最终 x >= 0 的二值化规则保持一致，避免 sign(0)=0 产生三值目标。
+                b = torch.where(z >= 0, torch.ones_like(z), -torch.ones_like(z)).detach()
             else:
                 b = self.q_fn(z).detach()
         diff = z - b

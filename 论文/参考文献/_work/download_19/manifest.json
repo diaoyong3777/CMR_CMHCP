@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "generated_at": "2026-07-26T09:16:13.719Z",
+  "request": {
+    "topic": "",
+    "title": "Exploiting Subspace Relation in Semantic Labels for Cross-Modal Hashing",
+    "dois": [],
+    "pdf_url": "",
+    "si_requested": false,
+    "language_override": "",
+    "route_override": "open_access",
+    "source_url": "",
+    "api_fallback_web": null,
+    "api_fallback_web_for": [],
+    "no_api_fallback_web_for": []
+  },
+  "summary": {
+    "total": 1,
+    "downloaded": 0,
+    "seconds": 3.6
+  },
+  "results": [
+    {
+      "doi": "10.1109/tkde.2020.2970050",
+      "title": "Exploiting Subspace Relation in Semantic Labels for Cross-Modal Hashing",
+      "language": "",
+      "publisher": "Institute of Electrical and Electronics Engineers (IEEE)",
+      "route": "open_access",
+      "route_reason": "explicit_override",
+      "si_requested": false,
+      "status": "oa_not_found",
+      "provider": "open_access",
+      "oaAssessment": "confirmed_oa",
+      "oaChecks": {
+        "pmc": {
+          "checked": true,
+          "pmcid": "",
+          "error": ""
+        },
+        "unpaywall": {
+          "checked": false,
+          "error": "",
+          "is_oa": null
+        },
+        "crossref_license": "https://ieeexplore.ieee.org/Xplorehelp/downloads/license-information/IEEE.html"
+      },
+      "oaAttempts": []
+    }
+  ]
+}

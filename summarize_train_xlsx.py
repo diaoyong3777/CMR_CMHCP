@@ -12,8 +12,9 @@ STAGE_FILE_RE = re.compile(r"stage(\d+)_train\.xlsx$")
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    # parser.add_argument("--root", type=str, default="results/ablation_results/fast1")
-    parser.add_argument("--root", type=str, default="results/paper/stage_ablation")
+    parser.add_argument("--root", type=str, default="results/paper/main_results")
+    # parser.add_argument("--root", type=str, default="results/paper/hyperparameter_analysis")
+    # parser.add_argument("--root", type=str, default="results/paper/stage_ablation")
     parser.add_argument(
         "--stage",
         type=int,
@@ -139,12 +140,35 @@ def read_config(train_xlsx, exp_name):
         return None
 
 
+def format_metric_summary(values, epochs):
+    # 先按汇总表规则保留 4 位小数，再取并列最优中最早出现的 epoch。
+    compact = pd.DataFrame(
+        {
+            "epoch": epochs,
+            "value": pd.to_numeric(values, errors="coerce").round(4),
+        }
+    ).dropna(subset=["value"])
+    if compact.empty:
+        return None
+
+    first_value = compact.iloc[0]["value"]
+    best_value = compact["value"].max()
+    best_epoch = compact.loc[compact["value"] == best_value, "epoch"].iloc[0]
+    if isinstance(best_epoch, float) and best_epoch.is_integer():
+        best_epoch = int(best_epoch)
+
+    if first_value == best_value:
+        return f"{best_value:.4f}({best_epoch})"
+    return f"{first_value:.4f}-{best_value:.4f}({best_epoch})"
+
+
 def summarize_stage(root, stage, files, metric_filter=None):
     # 单个阶段内部按实验名横向拼表，便于直接比较不同实验曲线
     full_tables = []
     avg_tables = []
     time_tables = []
     config_tables = []
+    compact_rows = {}
 
     for train_xlsx in sorted(files):
         exp_name = exp_name_from_path(root, train_xlsx)
@@ -164,15 +188,29 @@ def summarize_stage(root, stage, files, metric_filter=None):
             else:
                 full_df = df[["epoch"]].copy()
                 avg_df = df[["epoch"]].copy()
+                compact_metrics = []
                 for metric_name, left_col, right_col, avg_col in pairs:
                     avg_series = (df[left_col] + df[right_col]) / 2
                     full_df[f"{exp_name}_{left_col}"] = df[left_col]
                     full_df[f"{exp_name}_{right_col}"] = df[right_col]
                     full_df[f"{exp_name}_{avg_col}"] = avg_series
                     avg_df[f"{exp_name}_{metric_name}"] = avg_series
+                    compact_value = format_metric_summary(avg_series, df["epoch"])
+                    if compact_value is not None:
+                        compact_metrics.append((metric_name, compact_value))
 
                 full_tables.append(full_df.set_index("epoch"))
                 avg_tables.append(avg_df.set_index("epoch"))
+                if compact_metrics:
+                    # 常见情况只有一个指标，直接保留简洁数值；多个指标时显式标注名称。
+                    compact_rows[exp_name] = (
+                        compact_metrics[0][1]
+                        if len(compact_metrics) == 1
+                        else "; ".join(
+                            f"{metric_name}: {value}"
+                            for metric_name, value in compact_metrics
+                        )
+                    )
 
         training_time = read_training_time(train_xlsx)
         time_tables.append(pd.DataFrame({exp_name: [training_time]}))
@@ -194,13 +232,22 @@ def summarize_stage(root, stage, files, metric_filter=None):
     # 指标表统一保留 4 位小数；训练时间和配置表保持原始内容
     final_full = final_full.round(4)
     final_avg = final_avg.round(4)
+    compact_column = pd.Series(
+        compact_rows,
+        name=f"stage{stage}",
+        dtype="object",
+    )
+    compact_column.index.name = "name"
 
-    return {
-        f"s{stage}_full_metric": final_full,
-        f"s{stage}_avg_metric": final_avg,
-        f"s{stage}_training_time": final_time,
-        f"s{stage}_all_config": final_config,
-    }
+    return (
+        {
+            f"s{stage}_full_metric": final_full,
+            f"s{stage}_avg_metric": final_avg,
+            f"s{stage}_training_time": final_time,
+            f"s{stage}_all_config": final_config,
+        },
+        compact_column,
+    )
 
 
 def main():
@@ -228,12 +275,35 @@ def main():
         return
 
     sheets = {}
+    compact_columns = []
     for stage, files in stage_files.items():
-        sheets.update(summarize_stage(root, stage, files, args.metric))
+        stage_sheets, compact_column = summarize_stage(
+            root, stage, files, args.metric
+        )
+        sheets.update(stage_sheets)
+        compact_columns.append(compact_column)
+
+    compact_summary = pd.concat(compact_columns, axis=1)
+    compact_summary.index.name = "name"
+    sheets["compact_summary"] = compact_summary
 
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
         for sheet_name, df in sheets.items():
             df.to_excel(writer, sheet_name=sheet_name[:31])
+
+        # 简表固定在最后一个 sheet，冻结表头和名称列并限制列宽，便于快速核对。
+        compact_sheet = writer.sheets["compact_summary"]
+        compact_sheet.freeze_panes = "B2"
+        compact_sheet.auto_filter.ref = compact_sheet.dimensions
+        for cells in compact_sheet.columns:
+            max_length = max(
+                len(str(cell.value)) if cell.value is not None else 0
+                for cell in cells
+            )
+            compact_sheet.column_dimensions[cells[0].column_letter].width = min(
+                max(max_length + 2, 12),
+                60,
+            )
 
     print(f"汇总完成: {output}")
 

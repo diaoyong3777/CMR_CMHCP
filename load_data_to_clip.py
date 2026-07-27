@@ -69,6 +69,11 @@ class CMRDataset(Dataset):
             if is_train
             else [Resize(image_resolution, interpolation=InterpolationMode.BICUBIC),
             CenterCrop(image_resolution)])
+            # ([Resize(image_resolution, interpolation=InterpolationMode.BICUBIC),
+            #   RandomCrop(image_resolution)]
+            #  if is_train
+            #  else [Resize((image_resolution, image_resolution), interpolation=Image.BICUBIC),  # 直接缩到224×224
+            # ])
             + [ToTensor(),
             Normalize((0.48145466, 0.4578275, 0.40821073), (0.26862954, 0.26130258, 0.27577711)),
         ])
@@ -202,7 +207,7 @@ def CMRDataLoader(dataset,batch_size,is_train,seed=None, num_workers=0):
 
 # 当前脚本文件中做测试
 if __name__ == '__main__':
-    pkl_dataset = "./pkl_dataset/flickr25k.pkl"
+    pkl_dataset = "./pkl_dataset/mirflickr25k.pkl"
     images_dir = "./raw_dataset/mirflickr25k"
     # pkl_dataset = "./pkl_dataset/coco2017.pkl"
     # images_dir = "C:\\Users\\dy\\Desktop\\CMR_BASE\\dataset\\raw_dataset\\coco2017"

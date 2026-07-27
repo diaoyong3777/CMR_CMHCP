@@ -37,7 +37,7 @@ def count_related_samples(label_matrix):
     return related_with_self, related_without_self
 
 
-path = "flickr25k.pkl"
+path = "mirflickr25k.pkl"
 # path = "nuswide.pkl"
 path = "coco2017.pkl"
 with open(path, "rb") as f:  # 二进制读模式

@@ -95,7 +95,7 @@ def to_binary(x, model=None):
     if model is not None and hasattr(model, 'to_binary'):
         x = model.to_binary(x) # 使用模型特定的转换方法
     else:
-        x = (x > 0)
+        x = (x >= 0)
 
     return x.cpu().numpy().astype(np.int8) # 明确转换为int8类型
 
@@ -360,17 +360,49 @@ def evaluate_map(model, query_loader, retrieval_loader, device, topk=None, d_typ
 
 
 # 【传统计算mAP两件套】
-def calc_hamming_dist(B1, B2):
-    B1 = B1 * 2 - 1
-    B2 = B2 * 2 - 1
-    q = B2.shape[1]
-    if len(B1.shape) < 2:
-        B1 = B1.unsqueeze(0)
-    distH = 0.5 * (q - B1.mm(B2.t()))
-    return distH
+def calc_hamming_dist(query_codes, retrieval_codes):
+    """计算汉明距离矩阵，兼容 {0,1} 和 {-1,+1} 两种二值码。"""
+    retrieval_codes = torch.as_tensor(retrieval_codes)
+    query_codes = torch.as_tensor(query_codes, device=retrieval_codes.device)
+
+    if retrieval_codes.ndim != 2:
+        raise ValueError("retrieval_codes must have shape [num_retrieval, bit].")
+    if query_codes.ndim == 1:
+        query_codes = query_codes.unsqueeze(0)
+    elif query_codes.ndim != 2:
+        raise ValueError("query_codes must have shape [bit] or [num_query, bit].")
+    if query_codes.shape[1] != retrieval_codes.shape[1]:
+        raise ValueError("query_codes and retrieval_codes must have the same bit length.")
+    if retrieval_codes.shape[1] == 0:
+        raise ValueError("hash bit length must be positive.")
+
+    # CUDA 不支持整数矩阵乘法；float32 对常用哈希长度的整数点积是精确的。
+    code_dtype = torch.promote_types(query_codes.dtype, retrieval_codes.dtype)
+    if not code_dtype.is_floating_point:
+        code_dtype = torch.float32
+    query_codes = query_codes.to(dtype=code_dtype)
+    retrieval_codes = retrieval_codes.to(dtype=code_dtype)
+
+    def normalize_codes(codes, name):
+        is_zero_one = torch.all((codes == 0) | (codes == 1))
+        if is_zero_one:
+            return codes * 2 - 1
+
+        is_pm_one = torch.all((codes == -1) | (codes == 1))
+        if is_pm_one:
+            return codes
+
+        raise ValueError(f"{name} must contain only {{0,1}} or {{-1,+1}} codes.")
+
+    query_codes = normalize_codes(query_codes, "query_codes")
+    retrieval_codes = normalize_codes(retrieval_codes, "retrieval_codes")
+
+    bit = retrieval_codes.shape[1]
+    return 0.5 * (bit - query_codes.mm(retrieval_codes.t()))
 def calc_map_k(qB, rB, query_label, retrieval_label, k=None):
     num_query = query_label.shape[0]
-    map = 0.
+    # 哈希距离仍使用原 dtype；仅将 AP 除法与跨 query 累计提升为 float64。
+    map_value = torch.zeros((), dtype=torch.float64, device=qB.device)
     if k is None:
         k = retrieval_label.shape[0]
     for i in tqdm(range(num_query)):
@@ -379,15 +411,15 @@ def calc_map_k(qB, rB, query_label, retrieval_label, k=None):
         if tsum == 0:
             continue
         hamm = calc_hamming_dist(qB[i, :], rB)
+        # stable=True稳定排序
         _, ind = torch.sort(hamm,stable=True)
         ind.squeeze_()
         gnd = gnd[ind]
         total = min(k, int(tsum))
-        count = torch.arange(1, total + 1).type(torch.float).to(gnd.device)
-        tindex = torch.nonzero(gnd)[:total].squeeze().type(torch.float) + 1.0
-        map += torch.mean(count / tindex) # 最后稍有误差
-    map = map / num_query
-    return map.item()
+        count = torch.arange(1, total + 1, dtype=torch.float64, device=gnd.device)
+        tindex = torch.nonzero(gnd)[:total].flatten().to(torch.float64) + 1.0
+        map_value += torch.mean(count / tindex)
+    return (map_value / num_query).item()
 
 
 
@@ -802,7 +834,7 @@ def calc_map_topk(topk_relevance, topk=None):
             k = max_k
             print("k大于max_k，调整为max_k：", k)
 
-        total_ap = 0.0
+        total_ap = np.float64(0.0)
         for i in range(n_query):
             relevance = topk_relevance[i, :k]
             # 如果没有相关样本，AP=0，不必往下计算
@@ -812,13 +844,13 @@ def calc_map_topk(topk_relevance, topk=None):
             # 命中位置（从1开始计数）# 找到相关样本的位置（排名）
             hit_positions = np.where(relevance == 1)[0] + 1
             # AP = mean( i / rank_i ) # 计算每个相关样本的精度
-            ideal_ranks = np.arange(1, len(hit_positions) + 1)
-            precisions = ideal_ranks / hit_positions
+            ideal_ranks = np.arange(1, len(hit_positions) + 1, dtype=np.float64)
+            precisions = ideal_ranks / hit_positions.astype(np.float64, copy=False)
             # 计算平均精度
-            ap = np.mean(precisions)
+            ap = np.mean(precisions, dtype=np.float64)
             total_ap += ap
         # 计算mAP
-        maps.append(total_ap / n_query)
+        maps.append(total_ap / np.float64(n_query))
     return maps
 
 

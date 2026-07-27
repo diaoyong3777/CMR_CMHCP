@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "generated_at": "2026-07-26T09:15:33.823Z",
+  "request": {
+    "topic": "",
+    "title": "Ranking-Based Deep Cross-Modal Hashing",
+    "dois": [],
+    "pdf_url": "",
+    "si_requested": false,
+    "language_override": "",
+    "route_override": "open_access",
+    "source_url": "",
+    "api_fallback_web": null,
+    "api_fallback_web_for": [],
+    "no_api_fallback_web_for": []
+  },
+  "summary": {
+    "total": 1,
+    "downloaded": 1,
+    "seconds": 1.8
+  },
+  "results": [
+    {
+      "title": "Ranking-based Deep Cross-modal Hashing",
+      "status": "open_access_downloaded",
+      "provider": "direct_url",
+      "accessMode": "open_access",
+      "ok": true,
+      "file": "C:\\Users\\dy\\Desktop\\CMR_BASE\\论文\\参考文献\\_work\\download_14\\PDFs\\Ranking-based_Deep_Cross-modal_Hashing.pdf",
+      "bytes": 399745,
+      "sha256": "b4aa8be67e5bcbae175b444ab72c488a98094d9b49dc0296e37595f37d598aa7",
+      "contentType": "application/pdf",
+      "format": "pdf",
+      "source": "https://arxiv.org/pdf/1905.04450v1",
+      "arxiv": "1905.04450v1",
+      "route": "open_access",
+      "route_reason": "arxiv_exact_title",
+      "si_requested": false
+    }
+  ]
+}

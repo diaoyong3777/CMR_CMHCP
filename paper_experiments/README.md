@@ -1,8 +1,30 @@
 # 论文实验
 
-这个目录放论文正式实验入口，和探索性的 `ablation_experiments.py` 分开。
+这个目录放论文正式实验入口。脚本风格沿用外部 `ablation_experiments.py`：顶部集中配置 `ROOT`、`DELETE_PTH_AFTER_EXP`、`BASE`、`EXPS`，下面直接循环运行，方便临时打开或关闭实验组。
 
-当前论文流程已经从旧 `1-2-3-4` 简化为新三阶段：
+探索性网格和临时补实验仍可直接用根目录的 `ablation_experiments.py`。如果某个探索结果要写进论文，再整理进本目录对应脚本。
+
+## 一键运行全部实验
+
+下面的命令会按“主实验 → 阶段消融 → 超参数分析”的顺序自动运行三个脚本，不需要在前一个结束后手动执行下一个：
+
+```bash
+python -m paper_experiments.run_all
+```
+
+三个脚本使用独立子进程运行，前一个结束后才会启动下一个。默认任一脚本失败就停止；如果希望记录失败并继续运行后续脚本，可以使用：
+
+```bash
+python -m paper_experiments.run_all --continue-on-error
+```
+
+只检查执行顺序、不启动训练：
+
+```bash
+python -m paper_experiments.run_all --dry-run
+```
+
+## 当前三阶段
 
 | Stage | Meaning |
 | --- | --- |
@@ -10,107 +32,51 @@
 | Stage 2 | LabelProjector 标签哈希码本学习 |
 | Stage 3 | 图文预测分布下的哈希空间校准 |
 
-## 主实验
+当前收束版本：
 
-主实验固定当前最佳 config，运行 3 个数据集 × 3 种 bit：
-
-```bash
-python -m paper_experiments.run_main_results --dry-run
-```
-
-确认配置没问题后正式运行：
-
-```bash
-python -m paper_experiments.run_main_results
-```
-
-只跑部分数据集或 bit：
-
-```bash
-python -m paper_experiments.run_main_results \
-  --datasets coco2017 \
-  --bits 64
-```
-
-默认学习率按数据集区分：
-
-| Dataset | Stage 2 projector lr | Stage 3 clip lr | Stage 3 adapter lr | Stage 3 projector lr |
-| --- | --- | --- | --- | --- |
-| `flickr25k` | `1e-3` | `1e-8` | `1e-3` | `1e-6` |
-| `nuswide` | `1e-3` | `1e-8` | `1e-3` | `1e-6` |
-| `coco2017` | `1e-1` | `0` | `0` | `1e-1` |
-
-其中 `flickr25k` 和 `nuswide` 的 Stage 3 设置对应项目日志旧写法中的
-`else=3-6-8`：结合网格实验结果，按
-`adapter=1e-3、projector=1e-6、clip=1e-8` 理解。
-
-## 超参数分析
-
-超参数分析只扫描两组变量：
-
-- `tp`: `0.01, 0.07, 0.7, 1, 7`
-- `wq`: `0, 0.001, 0.01, 0.1, 1`
-
-默认在 `flickr25k`、`16bit` 上运行，用低成本实验先看趋势。先预览：
-
-```bash
-python -m paper_experiments.run_hyperparameter_analysis --dry-run
-```
-
-只扫 `tp`：
-
-```bash
-python -m paper_experiments.run_hyperparameter_analysis \
-  --only tp
-```
-
-只扫 `wq`：
-
-```bash
-python -m paper_experiments.run_hyperparameter_analysis \
-  --only wq
-```
-
-换数据集或 bit：
-
-```bash
-python -m paper_experiments.run_hyperparameter_analysis \
-  --dataset coco2017 \
-  --bit 64
-```
+- Stage 1：`clip_lr=1e-5, adapter_lr=1e-3`
+- Stage 2：`LabelProjector_lr=1e-2`
+- Stage 3：COCO 用 `clip_lr=0, adapter_lr=1e-4, LabelProjector_lr=1e-1`
+- Stage 3：Flickr/NUS-WIDE 用 `clip_lr=0, adapter_lr=1e-4, LabelProjector_lr=1e-4`
 
 ## 阶段消融
 
-当前阶段消融只比较两条新三阶段路线：
+COCO-16bit 三条路线：
 
-- `1-3`：跳过 Stage 2 标签码本预训练，Stage 3 从随机初始化的 LabelProjector 直接做图文校准；
-- `1-2-3`：完整三阶段流程。
-
-默认使用 `coco2017 + 16bit`。对 COCO 来说，Stage 2 和 Stage 3 都只训练
-`LabelProjector`，学习率均为 `1e-1`。
-
-先预览配置，不启动训练：
-
-```bash
-python -m paper_experiments.run_stage_ablation --dry-run
-```
-
-正式运行：
+- `3`：只跑 Stage 3
+- `1-3`：Stage 1 + Stage 3
+- `1-2-3`：完整三阶段
 
 ```bash
 python -m paper_experiments.run_stage_ablation
 ```
 
-只跑单个变体：
+## 超参数分析
+
+默认使用 `flickr25k-16bit`，新版三阶段配置，扫描：
+
+- `tp`: 当前固定 `m=0、wq=0.1`，在 Flickr-16bit 上扫描 `0.1~2.0`（步长 `0.1`）；已有 `0.07、10` 作为两端参照
+- `wq`: `0, 0.001, 0.01, 0.1, 1`
+- `m`: `-1, -0.5, 0, 0.5, 1`
+
+因为所有超参数实验都在同一数据集和 bit 上比较，Stage 1 只需要训练一次。脚本会先生成：
 
 ```bash
-python -m paper_experiments.run_stage_ablation --only 1-3
+results/paper/hyperparameter_analysis/flickr25k_16bit/shared_stage1/classifier_best_model.pth
 ```
 
-临时切换数据集或 bit：
+后续每组 `tp` / `wq` / `m` 只训练 Stage 2 和 Stage 3，并复用这个共享分类器。
 
 ```bash
-python -m paper_experiments.run_stage_ablation \
-  --dataset flickr25k \
-  --bit 64
+python -m paper_experiments.run_hyperparameter_analysis
 ```
+
+## 主实验
+
+3 个数据集 × 3 种 bit，共 9 个实验。
+
+```bash
+python -m paper_experiments.run_main_results
+```
+
+如果空间紧张，可以把对应脚本顶部的 `DELETE_PTH_AFTER_EXP = 0` 改成 `1`，每个实验结束后会删除该实验目录下的 `.pth` 权重文件。

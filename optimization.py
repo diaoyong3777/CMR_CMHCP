@@ -218,6 +218,8 @@ class BertAdam(Optimizer):
                 m_hat = next_m / bias_correction1
                 v_hat = next_v / bias_correction2
                 update = m_hat / (v_hat.sqrt() + group['e'])
+                # 原版 BertAdam 不进行一阶矩和二阶矩的偏差修正
+                # update = next_m / (next_v.sqrt() + group['e'])
 
                 # ===== 权重衰减（Adam修正版）=====
                 # 重要：在Adam中，权重衰减不应与动量混合

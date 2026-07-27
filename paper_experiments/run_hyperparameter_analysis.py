@@ -1,292 +1,135 @@
-from __future__ import annotations
-
-import argparse
+# 论文超参数实验：支持多个数据集-bit 任务，每个任务共享 Stage 1
 import datetime
 import os
 import sys
 import time
 from copy import deepcopy
+from glob import glob
 from pathlib import Path
 
-
-# 推荐运行方式：
-#   python -m paper_experiments.run_hyperparameter_analysis --dry-run
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from config import Config  # noqa: E402
+from config import Config
+from main import run_pipeline
 
 
-# ==================== 1. 超参数实验要扫什么 ====================
+ROOT = "results/paper/hyperparameter_analysis"
+DELETE_PTH_AFTER_EXP = 1
+FORCE_STAGE1 = 0
 
-DATASETS = ["flickr25k", "nuswide", "coco2017"]
+BASE = dict(
+    seed=0,
+    loss_weights=[1, 0, 0.1],
+    pos_margin=0.1,
+    stages={
+        2: dict(
+            enable=1, load_pretrained_model=True, epochs=5, validate_freq=1,
+            clip_lr=0, adapter_lr=0, LabelProjector_lr=1e-2,
+            mAP_mode="real", batch_size=64, warmup_proportion=0.02,
+            b2=0.99, temperature=0.4,
+        ),
+        3: dict(
+            enable=1, load_pretrained_model=True, epochs=5, validate_freq=1,
+            clip_lr=0, adapter_lr=0, LabelProjector_lr=1e-4,
+            mAP_mode="real", batch_size=64, warmup_proportion=0.02,
+            b2=0.99, initial_validate=0, temperature=0.4,
+        ),
+    },
+)
 
-# dy 指定的温度系数 tp 扫描范围。
-# 先用 flickr25k + 16bit 低成本看趋势，不在 COCO 上一次性铺太多实验。
-TP_VALUES = [0.01, 0.07, 0.7, 1, 7]
+# 每项是一个独立任务；添加多项后会依次执行全部 TASKS × EXPS。
+TASKS = [
+    # ("mirflickr25k", 64),
+    ("mirflickr25k", 16),
+    # ("coco2017", 16),
+    # ("coco2017", 64),
+]
 
-# dy 指定的量化损失权重 wq 扫描范围。
+SHARED_STAGE1 = {
+    1: dict(
+        enable=1, load_pretrained_model=False, epochs=5, validate_freq=1,
+        clip_lr=1e-5, adapter_lr=1e-3, LabelProjector_lr=0,
+        batch_size=64, warmup_proportion=0.02, b2=0.99,
+    ),
+}
+
+M_VALUES = [-1,-0.9,-0.8,-0.7,-0.6,-0.5,-0.4,-0.3,-0.2,-0.1,0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1]
+TP_VALUES = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1]
 WQ_VALUES = [0, 0.001, 0.01, 0.1, 1]
 
 
-# 超参数分析需要有一个“基准最佳配置”，然后每次只改一个变量。
-# 这里和主实验保持一致：不同数据集使用各自当前最优的新 Stage 2/3 设置。
-#
-# 来自项目日志最新结论，旧 Stage 2/3/4 已重编号为新 Stage 1/2/3：
-#   Stage 2：coco 用 1e-1，其他数据集用 1e-3；
-#   Stage 3：coco 用 clip=0、adapter=0、projector=1e-1；
-#   Stage 3：flickr/nuswide 用 clip=1e-8、adapter=1e-3、projector=1e-6。
-BEST_CONFIG = {
-    "flickr25k": {
-        "stage2_projector_lr": 1e-3,
-        "stage3_clip_lr": 1e-8,
-        "stage3_adapter_lr": 1e-3,
-        "stage3_projector_lr": 1e-6,
-    },
-    "nuswide": {
-        "stage2_projector_lr": 1e-3,
-        "stage3_clip_lr": 1e-8,
-        "stage3_adapter_lr": 1e-3,
-        "stage3_projector_lr": 1e-6,
-    },
-    "coco2017": {
-        "stage2_projector_lr": 1e-1,
-        "stage3_clip_lr": 0,
-        "stage3_adapter_lr": 0,
-        "stage3_projector_lr": 1e-1,
-    },
-}
 
-
-COMMON_CONFIG = {
-    "seed": 0,
-    "hash_model": "MLP",
-    "query_num": 5000,
-    "train_num": 10000,
-    "retrieval_num": None,
-    "batch_size": 64,
-    "loss_weights": [1, 0, 0.1],
-    "temperature": 0.7,
-    "temperature_end": None,
-    "learnable_temperature": False,
-    "temperature_lr": 0,
-    "quant_mode": "l2",
-    "w_text": 1,
-    "dropout": 0.0,
-    "valid_d_type": "hamming",
-    "d_type": "hamming",
-    "need_tensorboard": False,
-    "need_valid_loss": True,
-    "save_model": True,
-    "save_just_best": True,
-    "save_bincode": True,
-}
-
-
-# ==================== 2. 训练配置生成 ====================
-
-def value_name(value: float) -> str:
-    """把浮点数变成适合目录名的字符串。
-
-    例如：
-    - 0.01 -> 0p01
-    - 1e-05 -> 1em05
-    """
-
+def value_name(value):
     return f"{value:g}".replace(".", "p").replace("-", "m")
 
 
-def make_stages(dataset: str, epochs: int, temperature: float) -> dict:
-    """生成完整三阶段训练配置。
+EXPS = []
+# 完整论文实验
+for margin in M_VALUES:
+    EXPS.append(dict(name=f"m_{value_name(margin)}", pos_margin=margin))
 
-    超参数分析为了变量干净，每个 tp / wq 都从 Stage 1 重新训练。
-    这样代价更高，但结论更好解释：每组结果只对应当前这一组配置。
-    如果后续想省时间，可以再改成加载公共 Stage 1 checkpoint。
-    """
+for tp in TP_VALUES:
+    stages = deepcopy(BASE["stages"])
+    stages[2]["temperature"] = tp
+    stages[3]["temperature"] = tp
+    EXPS.append(dict(name=f"tp_{value_name(tp)}", temperature=tp, stages=stages))
 
-    best = BEST_CONFIG[dataset]
-
-    return {
-        1: {
-            "enable": 1,
-            "load_pretrained_model": False,
-            "epochs": epochs,
-            "validate_freq": 1,
-            "clip_lr": 1e-5,
-            "adapter_lr": 1e-5,
-            "batch_size": 64,
-            "warmup_proportion": 0.02,
-            "b2": 0.99,
-        },
-        2: {
-            "enable": 1,
-            "load_pretrained_model": True,
-            "epochs": epochs,
-            "validate_freq": 1,
-            "LabelProjector_lr": best["stage2_projector_lr"],
-            "mAP_mode": "both",
-            "batch_size": 64,
-            "warmup_proportion": 0.02,
-            "b2": 0.99,
-            "temperature": temperature,
-        },
-        3: {
-            "enable": 1,
-            "load_pretrained_model": True,
-            "epochs": epochs,
-            "validate_freq": 1,
-            "clip_lr": best["stage3_clip_lr"],
-            "adapter_lr": best["stage3_adapter_lr"],
-            "LabelProjector_lr": best["stage3_projector_lr"],
-            "mAP_mode": "real",
-            "batch_size": 64,
-            "warmup_proportion": 0.02,
-            "b2": 0.99,
-            "initial_validate": True,
-            "temperature": temperature,
-        },
-    }
+for wq in WQ_VALUES:
+    EXPS.append(dict(name=f"wq_{value_name(wq)}", loss_weights=[1, 0, wq]))
 
 
-def make_config(
-    dataset: str,
-    bit: int,
-    result_dir: Path,
-    stages: dict,
-    loss_weights: list[float],
-    temperature: float,
-) -> Config:
-    """把普通字典转换成项目已有 Config。"""
-
-    config_values = deepcopy(COMMON_CONFIG)
-    config_values["loss_weights"] = loss_weights
-    config_values["temperature"] = temperature
-
-    return Config(
-        mode="train",
-        dataset=dataset,
-        hash_dim=bit,
-        result_dir=str(result_dir),
-        stages=stages,
-        **config_values,
-    )
+def delete_pth_files(exp_dir):
+    for pth in glob(os.path.join(exp_dir, "*.pth")):
+        try:
+            os.remove(pth)
+            print(f"Deleted weight: {pth}")
+        except OSError as exc:
+            print(f"Failed to delete {pth}: {exc}")
 
 
-# ==================== 3. 实验列表与执行 ====================
+run_index, total = 0, len(TASKS) * len(EXPS)
+for dataset, bit in TASKS:
+    task_base = {**BASE, "dataset": dataset, "hash_dim_list": [bit]}
+    shared_root = f"{ROOT}/{dataset}_{bit}bit"
+    shared_stage1_path = f"{shared_root}/shared_stage1/classifier_best_model.pth"
 
-def build_experiments(args: argparse.Namespace) -> list[dict]:
-    """根据 --only 生成需要运行的超参数实验。"""
+    if FORCE_STAGE1 or not os.path.exists(shared_stage1_path):
+        shared_config = {**task_base, "stages": SHARED_STAGE1}
+        config = Config(mode="train", result_dir=f"{shared_root}/shared_stage1", **shared_config)
+        config.log_dir = f"{ROOT}/hyperparameter_analysis.log"
 
-    experiments = []
+        print("\n" + "=" * 60)
+        print(f"实验: {dataset}-{bit}bit/shared_stage1")
+        print(f"配置: {config}")
+        print("=" * 60)
 
-    if args.only in ["all", "tp"]:
-        for tp in TP_VALUES:
-            experiments.append(
-                {
-                    "name": f"tp_{value_name(tp)}",
-                    "kind": "tp",
-                    "value": tp,
-                    "temperature": tp,
-                    "loss_weights": [1, 0, 0.1],
-                }
-            )
+        start_time = datetime.datetime.now()
+        run_pipeline(config, config.stages)
+        print(f"完成 {dataset}-{bit}bit/shared_stage1, 耗时: {datetime.datetime.now() - start_time}")
+    else:
+        print(f"共享 Stage 1 已存在，跳过训练: {shared_stage1_path}")
 
-    if args.only in ["all", "wq"]:
-        for wq in WQ_VALUES:
-            experiments.append(
-                {
-                    "name": f"wq_{value_name(wq)}",
-                    "kind": "wq",
-                    "value": wq,
-                    "temperature": COMMON_CONFIG["temperature"],
-                    "loss_weights": [1, 0, wq],
-                }
-            )
+    for exp_config in EXPS:
+        run_index += 1
+        exp_config = exp_config.copy()
+        name = exp_config.pop("name")
+        result_dir = f"{shared_root}/{name}"
+        config_dict = {**task_base, **exp_config, "pretrained_model_paths": {1: shared_stage1_path}}
 
-    return experiments
+        print("\n" + "=" * 60)
+        print(f"实验: {dataset}-{bit}bit/{name} [{run_index}/{total}]")
+        print(f"配置: {config_dict}")
+        print("=" * 60)
 
+        config = Config(mode="train", result_dir=result_dir, **config_dict)
+        config.log_dir = f"{ROOT}/hyperparameter_analysis.log"
 
-def print_preview(index: int, total: int, args: argparse.Namespace, exp: dict, result_dir: Path, stages: dict) -> None:
-    """打印实验配置，dry-run 时用来检查是否符合预期。"""
+        start_time = datetime.datetime.now()
+        run_pipeline(config, config.stages)
+        print(f"完成 {dataset}-{bit}bit/{name}, 耗时: {datetime.datetime.now() - start_time}")
 
-    best = BEST_CONFIG[args.dataset]
-    print("\n" + "=" * 72)
-    print(f"超参数实验 [{index}/{total}]")
-    print(f"type: {exp['kind']}")
-    print(f"value: {exp['value']}")
-    print(f"dataset: {args.dataset}")
-    print(f"hash_bit: {args.bit}")
-    print(f"result_dir: {result_dir}")
-    print(f"stage2_projector_lr: {best['stage2_projector_lr']}")
-    print(
-        "stage3_lr: "
-        f"clip={best['stage3_clip_lr']}, "
-        f"adapter={best['stage3_adapter_lr']}, "
-        f"projector={best['stage3_projector_lr']}"
-    )
-    print(f"temperature: {exp['temperature']}")
-    print(f"loss_weights: {exp['loss_weights']}")
-    print("stages:")
-    for stage_id, stage_cfg in stages.items():
-        print(f"  Stage {stage_id}: {stage_cfg}")
-    print("=" * 72)
-
-
-def run_one_experiment(index: int, total: int, args: argparse.Namespace, exp: dict) -> None:
-    """运行单个超参数实验。"""
-
-    stages = make_stages(args.dataset, args.epochs, exp["temperature"])
-    result_dir = Path(args.root) / f"{args.dataset}_{args.bit}bit" / exp["name"]
-    print_preview(index, total, args, exp, result_dir, stages)
-
-    if args.dry_run:
-        return
-
-    from main import run_pipeline
-
-    config = make_config(
-        dataset=args.dataset,
-        bit=args.bit,
-        result_dir=result_dir,
-        stages=stages,
-        loss_weights=exp["loss_weights"],
-        temperature=exp["temperature"],
-    )
-    start_time = datetime.datetime.now()
-    run_pipeline(config, config.stages)
-    print(f"完成 {exp['name']}，耗时: {datetime.datetime.now() - start_time}")
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="运行论文超参数分析：tp 和 wq。")
-    parser.add_argument("--root", default="results/paper/hyperparameter_analysis")
-    parser.add_argument("--dataset", choices=DATASETS, default="flickr25k")
-    parser.add_argument("--bit", type=int, default=16)
-    parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument(
-        "--only",
-        choices=["all", "tp", "wq"],
-        default="all",
-        help="all=同时扫描 tp 和 wq；tp=只扫温度；wq=只扫量化损失权重。",
-    )
-    parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--sleep-seconds", type=int, default=5)
-    return parser.parse_args()
-
-
-def main() -> None:
-    args = parse_args()
-    os.chdir(PROJECT_ROOT)
-
-    experiments = build_experiments(args)
-    total = len(experiments)
-    for index, exp in enumerate(experiments, start=1):
-        run_one_experiment(index, total, args, exp)
-
-        if not args.dry_run and args.sleep_seconds > 0 and index < total:
-            time.sleep(args.sleep_seconds)
-
-
-if __name__ == "__main__":
-    main()
+        if DELETE_PTH_AFTER_EXP:
+            delete_pth_files(config.result_dir)
+        time.sleep(5)

@@ -1,0 +1,28 @@
+{
+  "status": "partial",
+  "project": "C:\\Users\\dy\\Desktop\\CMR_BASE\\论文\\origin_build\\pr_layout_preview\\PR_Curves_3x6_LAYOUT_PREVIEW.opju",
+  "pdf": "C:\\Users\\dy\\Desktop\\CMR_BASE\\论文\\origin_build\\pr_layout_preview\\PR_Curves_3x6_LAYOUT_PREVIEW.pdf",
+  "png": "C:\\Users\\dy\\Desktop\\CMR_BASE\\论文\\origin_build\\pr_layout_preview\\PR_Curves_3x6_LAYOUT_PREVIEW.png",
+  "panels": 18,
+  "sheets": [
+    "MIR_I2T_16",
+    "MIR_I2T_32",
+    "MIR_I2T_64",
+    "MIR_T2I_16",
+    "MIR_T2I_32",
+    "MIR_T2I_64",
+    "NUS_I2T_16",
+    "NUS_I2T_32",
+    "NUS_I2T_64",
+    "NUS_T2I_16",
+    "NUS_T2I_32",
+    "NUS_T2I_64",
+    "COCO_I2T_16",
+    "COCO_I2T_32",
+    "COCO_I2T_64",
+    "COCO_T2I_16",
+    "COCO_T2I_32",
+    "COCO_T2I_64"
+  ],
+  "warning": "All panels repeat one supplied baseline table. CMRCP is synthetic DScPH+0.006 and must not be submitted."
+}

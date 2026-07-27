@@ -13,7 +13,7 @@ def get_args():
     parser.add_argument("--mode", default=None, choices=["train", "test", "eval"],help="运行模式: 训练 或 测试 或 评估")
     # 核心参数选择
     parser.add_argument("--hash_model", default=None, choices=["MLP", "DCHMT", "NEW"], help="哈希模块选择")
-    parser.add_argument("--dataset", default=None, choices=["flickr25k", "coco2017", "coco2017R20k", "nuswide", "nuswideR20k"],help="数据集选择")
+    parser.add_argument("--dataset", default=None, choices=["mirflickr25k", "coco2017", "coco2017R20k", "nuswide", "nuswideR20k"],help="数据集选择")
     parser.add_argument("--hash_dim", default=None, help="哈希码维度，例如 16 或 16,32")
     parser.add_argument("--clip_model_path", type=str, default=None, help="CLIP本地权重路径；不传则自动下载/使用缓存的ViT-B/32")
 
@@ -74,9 +74,20 @@ if __name__ == '__main__':
         if config.train_stage == 0:
             run_pipeline(config, config.stages)
         else:
-            trainer = Trainer(config)
-            trainer.train()
-            trainer.finalize()
+            # 单独训练某个阶段时，也应用该阶段的默认配置。
+            stage_id = config.train_stage
+            # 命令行显式参数优先于阶段默认值，例如 --epochs 20。
+            cli_overrides = {
+                key for key, value in vars(args).items() if value is not None
+            }
+            stage_cfg = {
+                key: value
+                for key, value in config.stages.get(stage_id, {}).items()
+                if key not in cli_overrides
+            }
+            run_pipeline(config, {
+                stage_id: stage_cfg,
+            })
     elif config.mode == "test":
         config.train_stage = 3
         config.mAP_mode = "real"

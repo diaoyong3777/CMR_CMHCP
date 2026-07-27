@@ -24,8 +24,13 @@ import numpy as np
 # PyTorch深度学习框架（虽然这里主要用numpy，但导入以备后用）
 import torch
 
-# 添加父目录到Python路径，以便导入项目中的其他模块
-sys.path.append('..')  # 参数：要添加的目录路径
+# 固定路径基准，保证既能在项目根目录运行，也能 cd app 后运行。
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(APP_DIR)
+if APP_DIR not in sys.path:
+    sys.path.insert(0, APP_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
 # 从项目模块导入数据库类和配置类
 from hash_database import HashDatabase, resolve_app_path  # 哈希数据库管理类
@@ -39,8 +44,8 @@ CORS(app)  # 参数：Flask应用实例
 
 config = Config(
     hash_model='MLP',
-    dataset='flickr25k',  # 数据集名称
-    hash_dim=64,  # 哈希维度
+    dataset='mirflickr25k',  # 数据集名称
+    hash_dim=16,  # 哈希维度
     db_type="hash",
 )
 # 创建数据库对象
@@ -94,7 +99,7 @@ def search():
 
 
 # 处理图像搜索的内部函数
-def handle_image_search(request, save_uploads=True, upload_dir="./uploads/"):
+def handle_image_search(request, save_uploads=True, upload_dir=None):
     """
     处理图像搜索（文件上传或URL）
 
@@ -107,6 +112,8 @@ def handle_image_search(request, save_uploads=True, upload_dir="./uploads/"):
         JSON 响应
     """
     try:
+        if upload_dir is None:
+            upload_dir = os.path.join(APP_DIR, "uploads")
         # ---- 1. 获取请求参数 ----
         topk = int(request.form.get('topk', 5))  # 返回结果数量
         modality = request.form.get('modality', 'text')  # 搜索模态：'text' 或 'image'
@@ -205,17 +212,17 @@ def search_by_hash():
     """使用现有的哈希码进行搜索（统一接口，前端缓存优化）"""
 
     try:
-        data = request.get_json()
+        data = request.get_json() or {}
         query_hash = data.get('hash')
         topk = int(data.get('topk', 5))
         modality = data.get('modality', 'text')  # 推荐统一从 JSON 获取
 
-        if not query_hash:
+        if query_hash is None:
             return jsonify({"success": False, "error": "未提供哈希码"})
 
         # 确定查询类型
         query_type = 'image' if modality == 'text' else 'text'
-        results = db.search(query_hash, topk=topk, query_type=query_type, modality=modality)
+        results = db.search(query_hash, topk=topk, modality=modality)
         search_type = f"{query_type}-to-{modality}"
 
         return jsonify({"success": True, "search_type": search_type, "results": results})
@@ -279,8 +286,9 @@ if __name__ == '__main__':
     print("🚀 启动Web应用...")
     print("访问 http://127.0.0.1:5000 使用系统")
     # 启动Flask Web服务器
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(host='0.0.0.0', port=5000, debug=debug)
     # 参数：
     # host='0.0.0.0' - 监听所有网络接口，允许外部访问
     # port=5000 - 使用5000端口
-    # debug=True - 启用调试模式（开发时使用，生产环境应设为False）
+    # 设置环境变量 FLASK_DEBUG=1 可启用调试模式。

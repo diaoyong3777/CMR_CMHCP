@@ -1,0 +1,38 @@
+{
+  "version": 2,
+  "generated_at": "2026-07-26T09:16:38.906Z",
+  "request": {
+    "topic": "",
+    "title": "Large-Scale Supervised Multimodal Hashing with Semantic Correlation Maximization",
+    "dois": [],
+    "pdf_url": "https://ojs.aaai.org/index.php/AAAI/article/download/8995/8854",
+    "si_requested": false,
+    "language_override": "",
+    "route_override": "",
+    "source_url": "",
+    "api_fallback_web": null,
+    "api_fallback_web_for": [],
+    "no_api_fallback_web_for": []
+  },
+  "summary": {
+    "total": 1,
+    "downloaded": 1,
+    "seconds": 8
+  },
+  "results": [
+    {
+      "title": "Large-Scale Supervised Multimodal Hashing with Semantic Correlation Maximization",
+      "status": "open_access_downloaded",
+      "provider": "direct_url",
+      "accessMode": "open_access",
+      "ok": true,
+      "file": "C:\\Users\\dy\\Desktop\\CMR_BASE\\论文\\参考文献\\_work\\download_26b\\PDFs\\Large-Scale_Supervised_Multimodal_Hashing_with_Semantic_Correlation_Maximization.pdf",
+      "bytes": 901455,
+      "sha256": "bb6b2cd2a1b9d118f9c415561adc09d72d9135af2dff1a742d3dab5e703dd05f",
+      "contentType": "application/pdf",
+      "format": "pdf",
+      "source": "https://ojs.aaai.org/index.php/AAAI/article/download/8995/8854",
+      "si_requested": false
+    }
+  ]
+}

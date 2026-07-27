@@ -12,20 +12,30 @@ import datetime             # 日期时间模块，用于记录时间戳
 from torchvision import transforms               # PyTorch图像变换模块
 # 导入项目中的模块
 import sys                  # 系统相关功能模块
-sys.path.append('..')       # 将上一级目录（项目根目录）添加到Python路径，以便导入其他模块
+
+# 固定路径基准，保证既能在项目根目录运行，也能 cd app 后运行。
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(APP_DIR)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 from load_data_to_clip import CMRDataset, CMRDataLoader, split_data  # 从项目导入数据加载相关类
 from model import CMRModel  # 从项目导入跨模态检索模型类
 from config import Config   # 从项目导入配置类
 
 
 # 哈希数据库管理类：负责生成、保存、加载和搜索图像-文本的哈希码数据库
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-
 
 def resolve_app_path(path):
     if os.path.isabs(path):
         return path
     return os.path.join(APP_DIR, path)
+
+
+def resolve_project_path(path):
+    if os.path.isabs(path):
+        return path
+    return os.path.join(PROJECT_ROOT, path)
 
 
 class HashDatabase:
@@ -113,8 +123,8 @@ class HashDatabase:
             text_hash_codes:  [N, D]
         """
         # ---------- 路径与配置 ----------
-        pkl_file = pkl_file or os.path.join("..", self.config.pkl_file)
-        images_dir = images_dir or os.path.join("..", self.config.images_dir)
+        pkl_file = resolve_project_path(pkl_file or self.config.pkl_file)
+        images_dir = resolve_project_path(images_dir or self.config.images_dir)
         self.db_type = db_type
 
         if not os.path.exists(pkl_file):
@@ -338,7 +348,6 @@ class HashDatabase:
 
         if self.db_type == 'hash': # 如果需要二值化
             image_hash_np = (image_hash_np > 0).astype(np.int8)
-        print(image_hash_np)
         return image_hash_np # 返回哈希码
 
     # 从文本计算哈希码
@@ -354,7 +363,6 @@ class HashDatabase:
         from load_data_to_clip import tokenize
 
         text_tensor = tokenize([text]).to(self.device)   # 分词并转为张量，tokenize自动添加批次维度，移到设备
-        print(self.model)
         # 计算哈希码
         with torch.no_grad():
             text_hash_dict = self.model.encode_text(text_tensor)  # 使用模型编码文本
@@ -365,7 +373,6 @@ class HashDatabase:
         if self.db_type == 'hash':                               # 如果需要二值化
             text_hash_np = (text_hash_np > 0).astype(np.int8)
 
-        print(text_hash_np)
         return text_hash_np
 
     # 检索
@@ -376,7 +383,6 @@ class HashDatabase:
         参数:
             query_hash: 查询哈希码（图像或文本）
             top_k: 返回前K个结果
-            query_type: 查询类型，'image'或'text'
             modality: 检索模态，'text'或'image'
 
         返回:
@@ -452,6 +458,7 @@ def create_database(hash_model,dataset,hash_dim,db_type):
         hash_model=hash_model,
         dataset=dataset,  # 数据集名称
         hash_dim=hash_dim,  # 哈希维度
+        db_type=db_type,
     )
 
     # 创建数据库对象
@@ -462,8 +469,8 @@ def create_database(hash_model,dataset,hash_dim,db_type):
     db.load_trained_model(model_path)
 
     # 生成数据库
-    pkl_file = os.path.join('..',config.pkl_file)
-    images_dir = os.path.join('..',config.images_dir)
+    pkl_file = resolve_project_path(config.pkl_file)
+    images_dir = resolve_project_path(config.images_dir)
     db.generate_database(pkl_file,images_dir,db_type=db_type)
     db.save_database()
 
@@ -471,4 +478,4 @@ def create_database(hash_model,dataset,hash_dim,db_type):
 # 使用示例
 if __name__ == "__main__":
     # 固定生成当前 app 使用的数据库
-    create_database("MLP", "flickr25k", 64, "hash")
+    create_database("MLP", "mirflickr25k", 16, "hash")

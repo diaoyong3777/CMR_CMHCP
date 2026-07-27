@@ -307,7 +307,7 @@ class Trainer:
             schedule='warmup_cosine',  # 图文校准阶段也使用和 projector 阶段一样的 cosine 调度
             b1=0.9, b2=self.config.b2, e=1e-8,  # Adam超参数
             t_total=len(self.train_dataloader) * self.config.epochs,  # 总训练步数
-            # weight_decay=0.01, #self.config.weight_decay,  # 权重衰减
+            weight_decay=self.config.weight_decay, #self.config.weight_decay,  # 权重衰减
             # max_grad_norm=1.0  # 梯度裁剪阈值
         )
 
@@ -435,7 +435,10 @@ class Trainer:
 
                 # loss_supcon = SupConLoss(temperature=temperature,similarity_type=supcon_similarity_type,)(labels_hash, labels)
                 # loss_supcon = PairwiseCosineMarginLoss()(labels_hash, labels)
-                loss_supcon = HardPositiveSupConLoss(temperature=temperature)(labels_hash, labels)
+                loss_supcon = HardPositiveSupConLoss(
+                    temperature=temperature,
+                    pos_margin=self.config.pos_margin,
+                )(labels_hash, labels)
                 loss_infonce = InfoNCELoss(temperature=temperature)(labels_hash, labels_hash)
                 loss_quant = QuantizationLoss(mode=mode)(labels_hash)
                 loss += w_supcon * loss_supcon + w_infonce * loss_infonce + w_quant * loss_quant
@@ -473,7 +476,10 @@ class Trainer:
                 labels_concat = torch.cat([labels, labels], dim=0)  # [2N, C]
                 # loss_supcon = SupConLoss(temperature=temperature,similarity_type=supcon_similarity_type,)(features, labels_concat)
                 # loss_supcon = PairwiseCosineMarginLoss()(features, labels_concat)
-                loss_supcon = HardPositiveSupConLoss(temperature=temperature)(features, labels_concat)
+                loss_supcon = HardPositiveSupConLoss(
+                    temperature=temperature,
+                    pos_margin=self.config.pos_margin,
+                )(features, labels_concat)
                 loss_infonce = InfoNCELoss(temperature=temperature)(images, texts)
                 loss_quant = QuantizationLoss(mode=mode)(images) + QuantizationLoss(mode=mode)(texts)
                 # bincode = torch.sign(images + texts)
@@ -629,10 +635,11 @@ class Trainer:
         # # 计算准确率
         bit_acc_img = bit_correct_img / bit_total
         bit_acc_txt = bit_correct_txt / bit_total
-        bit_acc_avg = (bit_acc_img + bit_acc_txt) / 2
+        # Python 整数除法返回 float64；平均值直接由计数计算，避免二次舍入。
+        bit_acc_avg = (bit_correct_img + bit_correct_txt) / (2 * bit_total)
         sample_acc_img = sample_correct_img / sample_total
         sample_acc_txt = sample_correct_txt / sample_total
-        sample_acc_avg = (sample_acc_img + sample_acc_txt) / 2
+        sample_acc_avg = (sample_correct_img + sample_correct_txt) / (2 * sample_total)
         logging.info(
             f"Epoch {epoch} ==train== "
             f"bit_total: {bit_total:.4f}, "
@@ -1030,7 +1037,8 @@ class Trainer:
             bit_acc_txt = bit_correct_txt / bit_total
             sample_acc_img = sample_correct_img / sample_total
             sample_acc_txt = sample_correct_txt / sample_total
-            sample_acc_avg = (sample_acc_img + sample_acc_txt) / 2
+            # 最佳模型使用的平均准确率直接由整数计数计算，保持单次 float64 除法。
+            sample_acc_avg = (sample_correct_img + sample_correct_txt) / (2 * sample_total)
             logging.info(
                 f" ==valid== " 
                 f"bit_total: {bit_total:.4f}, "
@@ -1573,7 +1581,7 @@ class Trainer:
 
 if __name__ == '__main__':
     pass
-    # pkl_dataset = "./pkl_dataset/flickr25k.pkl"
+    # pkl_dataset = "./pkl_dataset/mirflickr25k.pkl"
     # images_dir = "./raw_dataset/mirflickr25k"
     # # 加载数据
     # with open(pkl_dataset, "rb") as f:
