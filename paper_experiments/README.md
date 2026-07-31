@@ -6,7 +6,7 @@
 
 ## 一键运行全部实验
 
-下面的命令会按“主实验 → 阶段消融 → 超参数分析”的顺序自动运行三个脚本，不需要在前一个结束后手动执行下一个：
+下面的命令会按“超参数分析 → 阶段消融 → 主实验”的顺序自动运行三个脚本，不需要在前一个结束后手动执行下一个：
 
 ```bash
 python -m paper_experiments.run_all
@@ -36,8 +36,8 @@ python -m paper_experiments.run_all --dry-run
 
 - Stage 1：`clip_lr=1e-5, adapter_lr=1e-3`
 - Stage 2：`LabelProjector_lr=1e-2`
-- Stage 3：COCO 用 `clip_lr=0, adapter_lr=1e-4, LabelProjector_lr=1e-1`
-- Stage 3：Flickr/NUS-WIDE 用 `clip_lr=0, adapter_lr=1e-4, LabelProjector_lr=1e-4`
+- Stage 3：COCO 用 `clip_lr=0, adapter_lr=0, LabelProjector_lr=1e-1`
+- Stage 3：Flickr/NUS-WIDE 用 `clip_lr=0, adapter_lr=0, LabelProjector_lr=1e-4`
 
 ## 阶段消融
 
@@ -55,14 +55,14 @@ python -m paper_experiments.run_stage_ablation
 
 默认使用 `flickr25k-16bit`，新版三阶段配置，扫描：
 
-- `tp`: 当前固定 `m=0、wq=0.1`，在 Flickr-16bit 上扫描 `0.1~2.0`（步长 `0.1`）；已有 `0.07、10` 作为两端参照
+- `tp`: 固定 `m=0.1、wq=0.1`，在 Flickr-16bit 上扫描 `0.1~1.0`（步长 `0.1`）
 - `wq`: `0, 0.001, 0.01, 0.1, 1`
-- `m`: `-1, -0.5, 0, 0.5, 1`
+- `m`: `-1.0~1.0`（步长 `0.1`）
 
 因为所有超参数实验都在同一数据集和 bit 上比较，Stage 1 只需要训练一次。脚本会先生成：
 
 ```bash
-results/paper/hyperparameter_analysis/flickr25k_16bit/shared_stage1/classifier_best_model.pth
+results/paper/hyperparameter_analysis/mirflickr25k_16bit/shared_stage1/classifier_best_model.pth
 ```
 
 后续每组 `tp` / `wq` / `m` 只训练 Stage 2 和 Stage 3，并复用这个共享分类器。
@@ -79,4 +79,4 @@ python -m paper_experiments.run_hyperparameter_analysis
 python -m paper_experiments.run_main_results
 ```
 
-如果空间紧张，可以把对应脚本顶部的 `DELETE_PTH_AFTER_EXP = 0` 改成 `1`，每个实验结束后会删除该实验目录下的 `.pth` 权重文件。
+三个正式实验脚本默认设置 `DELETE_PTH_AFTER_EXP = 1`，会在实验结束后删除相应的 `.pth` 权重文件；如需保留检查点，请在运行前改为 `0`。

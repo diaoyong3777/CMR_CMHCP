@@ -1,0 +1,1099 @@
+2026-07-30 15:55:55 | INFO | ============================================================
+2026-07-30 15:55:55 | INFO |            ===== MLP-mirflickr25k-[16]bit =====
+2026-07-30 15:55:55 | INFO | ============================================================
+2026-07-30 15:55:55 | INFO | ✅ 随机种子设置为 0
+2026-07-30 15:55:55 | INFO | 消耗部分随机数0.8444218515250481,0.5488135039273248,tensor([0.4963]),tensor([0.3990], device='cuda:0')
+2026-07-30 15:55:55 | INFO | ✅ See result at: results/temp/MLP-mirflickr25k-16bit_seed0
+2026-07-30 15:55:55 | INFO | Config(dataset='mirflickr25k', pkl_file='pkl_dataset/mirflickr25k.pkl', images_dir='/hy-tmp/mirflickr25k', label_dim=24, query_num=5000, train_num=10000, retrieval_num=None, num_workers=10, mode='train', train_stage=1, stages={1: {'enable': 1, 'load_pretrained_model': False, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 1e-05, 'LabelProjector_lr': 0, 'adapter_lr': 0.001, 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99}, 2: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.01, 'mAP_mode': 'both', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'temperature': 0.4}, 3: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.0001, 'mAP_mode': 'real', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'initial_validate': True, 'temperature': 0.4}}, epochs=5, validate_freq=1, hash_model='MLP', clip_model_path=None, hash_dim=16, hash_dim_list=[16], collab_dim=None, batch_size=64, temperature=0.4, temperature_end=None, temperature_schedule='cosine', learnable_temperature=False, temperature_lr=0, margin=4, pos_margin=0.1, quant_mode='l2', supcon_similarity_type='relative', loss_weights=[1, 0, 0.1], w_text=1, dropout=0.0, clip_lr=1e-05, adapter_lr=0.001, LabelProjector_lr=0, warmup_proportion=0.02, weight_decay=0.01, b2=0.99, mAP_mode='real', valid_d_type='hamming', initial_validate=False, need_tensorboard=False, need_valid_loss=True, save_model=True, save_just_best=True, result_dir='results/temp/MLP-mirflickr25k-16bit_seed0', log_dir='results/temp/MLP-mirflickr25k-16bit_seed0/train_test.log', tensorboard_dir='results/temp/MLP-mirflickr25k-16bit_seed0/stage0_tensorboard', checkpoint_dir='results/temp/MLP-mirflickr25k-16bit_seed0/checkpoints', stage_model_paths={1: 'results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth', 2: 'results/temp/MLP-mirflickr25k-16bit_seed0/projector_best_model.pth', 3: 'results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth'}, load_pretrained_model=False, pretrained_model_paths={}, test_model='results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth', eval_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.pkl', eval_compat_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval.pkl', save_bincode=True, eval_xlsx_path='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.xlsx', map_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], precision_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], recall_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], pr_rlist=None, d_type='hamming', seed=0, app_model_path='app_model/MLP_mirflickr25k_16bit_hash_model.pth', db_dir='./database', db_file='./database/MLP_mirflickr25k_16bit_hash_db.pkl', metadata_file='./database/MLP_mirflickr25k_16bit__hash_meta.json', db_type='hash')
+2026-07-30 15:55:55 | INFO | 开始时间: 2026-07-30_15:55:55
+2026-07-30 15:55:55 | INFO | =====load_data=====
+2026-07-30 15:55:55 | INFO | query_data: 5000
+2026-07-30 15:55:55 | INFO | train_data: 10000
+2026-07-30 15:55:55 | INFO | retrieval_data: 19581
+2026-07-30 15:55:55 | INFO | 第一个训练样本: ['d40 500mmf8nreflex red heels car wheel tire parking lot']
+2026-07-30 15:55:55 | INFO | =====load_model=====
+2026-07-30 15:57:46 | INFO | Stage 1: CLIP + Adapter 多标签分类训练
+2026-07-30 15:57:46 | INFO | 打印每个模块的部分参数初始情况
+2026-07-30 15:57:46 | INFO | [clip] tensor([-0.0014,  0.0002, -0.0041], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 15:57:46 | INFO | [adapter] tensor([ 0.0201,  0.0132, -0.0149], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 15:57:46 | INFO | [projector] tensor([ 0.0733,  0.1294, -0.1114], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 15:57:46 | INFO | [logit_scale] 0.916291
+2026-07-30 15:57:46 | INFO | [temperature] config=0.400000, learnable=False, effective=0.400000, logit_scale_exp=2.500000
+2026-07-30 15:57:46 | INFO | === setup_optimizer ===
+2026-07-30 15:57:46 | INFO | 🔥 可训练参数列表:
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.positional_embedding : 39424 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.text_projection : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.logit_scale : 1 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.class_embedding : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.positional_embedding : 38400 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.proj : 393216 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.conv1.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.ln_pre.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.ln_pre.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.0.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.1.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.2.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.3.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.4.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.5.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.6.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.7.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.8.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.9.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.10.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.attn.in_proj_weight : 1769472 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.attn.in_proj_bias : 2304 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.attn.out_proj.weight : 589824 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.attn.out_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.ln_1.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.ln_1.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.mlp.c_fc.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.mlp.c_fc.bias : 3072 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.mlp.c_proj.weight : 2359296 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.mlp.c_proj.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.ln_2.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.transformer.resblocks.11.ln_2.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.ln_post.weight : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.visual.ln_post.bias : 768 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.0.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.1.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.2.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.3.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.4.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.5.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.6.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.7.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.8.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.9.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.10.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.attn.in_proj_weight : 786432 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.attn.in_proj_bias : 1536 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.attn.out_proj.weight : 262144 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.attn.out_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.ln_1.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.ln_1.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.mlp.c_fc.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.mlp.c_fc.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.mlp.c_proj.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.mlp.c_proj.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.ln_2.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.transformer.resblocks.11.ln_2.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.token_embedding.weight : 25296896 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.ln_final.weight : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.clip.ln_final.bias : 512 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.image_adapter.mlp.mlp.linear_0.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.image_adapter.mlp.mlp.linear_0.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.image_adapter.mlp.mlp.linear_final.weight : 49152 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.image_adapter.mlp.mlp.linear_final.bias : 24 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.text_adapter.mlp.mlp.linear_0.weight : 1048576 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.text_adapter.mlp.mlp.linear_0.bias : 2048 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.text_adapter.mlp.mlp.linear_final.weight : 49152 个参数
+2026-07-30 15:57:46 | INFO |  - MultiLabelClassifier.text_adapter.mlp.mlp.linear_final.bias : 24 个参数
+2026-07-30 15:57:46 | INFO | 🔥 可训练参数总数: 153,476,913
+2026-07-30 15:57:46 | INFO | ===========Stage 1 - Training epoch: 1/5=============
+2026-07-30 15:57:46 | INFO | 📈 Epoch 1 开始时的学习率【按batch更新】:
+2026-07-30 15:57:46 | INFO |    - clip: 0.00000000
+2026-07-30 15:57:46 | INFO |    - adapter: 0.00000000
+2026-07-30 15:58:37 | INFO | output_dict['image_class'][0]: tensor([-0.0397,  0.0306, -0.0398,  0.0906,  0.1755,  0.0387,  0.0427,  0.0352,
+        -0.0063, -0.0962,  0.1291,  0.0897, -0.1386,  0.1350,  1.1510, -0.0549,
+         0.1531,  0.0503,  0.9359,  0.3703,  0.0774, -0.0383,  0.9678,  0.0643],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:58:37 | INFO | output_dict['text_class'][0]: tensor([ 0.0299, -0.0354,  0.0011, -0.0253,  0.1476,  0.0070,  0.1512,  0.0331,
+         0.0441,  0.2879, -0.0134,  0.1468,  0.1346,  0.1792,  0.4198,  0.0750,
+         0.1057, -0.0173,  0.2889,  0.3193,  0.0925,  0.0025,  0.1374,  0.1716],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:58:37 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 0., 0., 0., 1., 0.], device='cuda:0')
+2026-07-30 15:58:37 | INFO | output_dict['image_hash'][16][0]: tensor([ 0.1035, -0.3684, -0.0369,  0.1088, -0.3611,  0.2864, -0.1080, -0.0513,
+        -0.1476, -0.4030,  0.1956,  0.0255, -0.5346,  0.1648, -0.2043, -0.2484],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:58:37 | INFO | output_dict['text_hash'][16][0]: tensor([-0.0620, -0.1928,  0.0297,  0.0666, -0.1884,  0.2701, -0.0559, -0.0084,
+         0.0983, -0.2169,  0.2420,  0.0873, -0.2010, -0.0460, -0.1212,  0.0452],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:58:37 | INFO | output_dict['label_hash'][16][0]: tensor([ 0.1226, -0.3036,  0.0283,  0.0543, -0.4707,  0.3502, -0.0741, -0.0556,
+        -0.1864, -0.4488,  0.3272,  0.0132, -0.3749,  0.1599, -0.1812, -0.2445],
+       device='cuda:0')
+2026-07-30 15:58:37 | INFO | Epoch 1 ==train== bit_total: 240000.0000, bit_correct_img: 225521.0000, bit_correct_txt: 213577.0000, sample_total: 10000.0000, sample_correct_img: 3345.0000, sample_correct_txt: 1401.0000, 
+2026-07-30 15:58:37 | INFO | Epoch 1 ==train== bit_acc_img: 0.9397, bit_acc_txt: 0.8899, bit_acc_avg: 0.9148, sample_acc_img: 0.3345, sample_acc_txt: 0.1401 sample_acc_avg: 0.2373
+2026-07-30 15:58:37 | INFO | Epoch 1 train average loss: 0.1358
+2026-07-30 15:58:37 | INFO | --- 梯度监控 Epoch 1 ---
+2026-07-30 15:58:37 | INFO |   CLIP_visual.proj: avg=2.16e-04  norm2=0.2061
+2026-07-30 15:58:37 | INFO |   CLIP_text_projection: avg=3.20e-04  norm2=0.2218
+2026-07-30 15:58:37 | INFO |   CLIP_ln_final: avg=8.80e-05  norm2=0.0037
+2026-07-30 15:58:37 | INFO |   img_linear_0: avg=2.37e-05  norm2=0.0498
+2026-07-30 15:58:37 | INFO |   img_linear_final: avg=2.29e-04  norm2=0.1087
+2026-07-30 15:58:37 | INFO |   txt_linear_0: avg=2.97e-05  norm2=0.0560
+2026-07-30 15:58:37 | INFO |   txt_linear_final: avg=2.45e-04  norm2=0.1176
+2026-07-30 15:58:37 | INFO | ----------------------------------------
+2026-07-30 15:58:37 | INFO | ===Valid===
+2026-07-30 15:58:45 | INFO | Epoch 1 valid_avg_loss: 0.1168
+2026-07-30 15:58:52 | INFO |  ==valid== bit_total: 120000.0000, bit_correct_img: 114330.0000, bit_correct_txt: 107825.0000, sample_total: 5000.0000, sample_correct_img: 2052.0000, sample_correct_txt: 843.0000, 
+2026-07-30 15:58:52 | INFO |  ==valid== bit_acc_img: 0.9527, bit_acc_txt: 0.8985, sample_acc_img: 0.4104, sample_acc_txt: 0.1686, sample_acc_avg: 0.2895 
+2026-07-30 15:58:52 | INFO |  🎉当前最佳模型-epoch 1! average_acc: 0.289500
+2026-07-30 15:58:53 | INFO | 💾 Model results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth Updated
+2026-07-30 15:58:53 | INFO | ===========Stage 1 - Training epoch: 2/5=============
+2026-07-30 15:58:53 | INFO | 📈 Epoch 2 开始时的学习率【按batch更新】:
+2026-07-30 15:58:53 | INFO |    - clip: 0.00000905
+2026-07-30 15:58:53 | INFO |    - adapter: 0.00090451
+2026-07-30 15:59:43 | INFO | output_dict['image_class'][0]: tensor([-0.0431,  0.0042,  0.0259, -0.0594,  0.9391, -0.0026,  0.8010,  0.0137,
+        -0.0073,  0.0739,  0.2639,  0.1065, -0.0910,  0.9516,  0.4345,  0.7034,
+         0.2920,  0.8179,  0.8436,  0.3446,  0.4092,  0.3206,  0.1157,  1.0620],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:59:43 | INFO | output_dict['text_class'][0]: tensor([ 0.0164, -0.0477, -0.0310, -0.0115,  0.5069,  0.0375,  0.5174, -0.0022,
+        -0.0263,  0.2039, -0.0342,  0.5591, -0.0092,  0.9790,  0.5690,  0.8483,
+         0.0329,  0.2376,  0.6095,  0.0056,  0.6129,  0.0869,  0.3871,  0.2562],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:59:43 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 1., 0., 0., 0., 0., 0., 0., 1., 1., 1., 0., 1.,
+        1., 0., 0., 0., 0., 1.], device='cuda:0')
+2026-07-30 15:59:43 | INFO | output_dict['image_hash'][16][0]: tensor([-0.1512, -0.9414, -0.1324,  0.1107,  0.2718,  0.6973, -0.4305, -0.3270,
+         0.1538, -0.3083,  0.1848, -0.4333, -0.4964,  0.3031, -0.0375,  0.0558],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:59:43 | INFO | output_dict['text_hash'][16][0]: tensor([-3.6461e-03, -5.5517e-01, -1.2660e-01,  1.1018e-01,  8.6142e-02,
+         6.8960e-01, -2.3987e-01, -8.5386e-02, -1.0138e-02, -3.5171e-01,
+         2.3864e-01, -1.2254e-01, -2.0093e-01,  3.3161e-04, -4.9388e-02,
+         8.6213e-02], device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 15:59:43 | INFO | output_dict['label_hash'][16][0]: tensor([ 0.0372, -1.1452, -0.2869,  0.0319,  0.2147,  0.7492, -0.2984, -0.6115,
+         0.1249, -0.4484,  0.2123, -0.5582, -0.5615,  0.3528, -0.0358, -0.0373],
+       device='cuda:0')
+2026-07-30 15:59:43 | INFO | Epoch 2 ==train== bit_total: 240000.0000, bit_correct_img: 231519.0000, bit_correct_txt: 220294.0000, sample_total: 10000.0000, sample_correct_img: 5008.0000, sample_correct_txt: 2408.0000, 
+2026-07-30 15:59:43 | INFO | Epoch 2 ==train== bit_acc_img: 0.9647, bit_acc_txt: 0.9179, bit_acc_avg: 0.9413, sample_acc_img: 0.5008, sample_acc_txt: 0.2408 sample_acc_avg: 0.3708
+2026-07-30 15:59:43 | INFO | Epoch 2 train average loss: 0.0937
+2026-07-30 15:59:43 | INFO | --- 梯度监控 Epoch 2 ---
+2026-07-30 15:59:43 | INFO |   CLIP_visual.proj: avg=2.37e-04  norm2=0.2113
+2026-07-30 15:59:43 | INFO |   CLIP_text_projection: avg=3.38e-04  norm2=0.2392
+2026-07-30 15:59:43 | INFO |   CLIP_ln_final: avg=1.01e-04  norm2=0.0042
+2026-07-30 15:59:43 | INFO |   img_linear_0: avg=2.44e-05  norm2=0.0492
+2026-07-30 15:59:43 | INFO |   img_linear_final: avg=2.10e-04  norm2=0.1036
+2026-07-30 15:59:43 | INFO |   txt_linear_0: avg=2.89e-05  norm2=0.0544
+2026-07-30 15:59:43 | INFO |   txt_linear_final: avg=2.31e-04  norm2=0.1079
+2026-07-30 15:59:43 | INFO | ----------------------------------------
+2026-07-30 15:59:43 | INFO | ===Valid===
+2026-07-30 15:59:50 | INFO | Epoch 2 valid_avg_loss: 0.1132
+2026-07-30 15:59:57 | INFO |  ==valid== bit_total: 120000.0000, bit_correct_img: 114702.0000, bit_correct_txt: 107923.0000, sample_total: 5000.0000, sample_correct_img: 2147.0000, sample_correct_txt: 870.0000, 
+2026-07-30 15:59:57 | INFO |  ==valid== bit_acc_img: 0.9558, bit_acc_txt: 0.8994, sample_acc_img: 0.4294, sample_acc_txt: 0.1740, sample_acc_avg: 0.3017 
+2026-07-30 15:59:57 | INFO |  🎉当前最佳模型-epoch 2! average_acc: 0.301700
+2026-07-30 15:59:58 | INFO | 💾 Model results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth Updated
+2026-07-30 15:59:58 | INFO | ===========Stage 1 - Training epoch: 3/5=============
+2026-07-30 15:59:58 | INFO | 📈 Epoch 3 开始时的学习率【按batch更新】:
+2026-07-30 15:59:58 | INFO |    - clip: 0.00000655
+2026-07-30 15:59:58 | INFO |    - adapter: 0.00065451
+2026-07-30 16:00:48 | INFO | output_dict['image_class'][0]: tensor([-0.0160,  0.0122, -0.0127, -0.0060,  0.9788,  0.0039,  0.0734,  0.0020,
+        -0.0124, -0.0314,  0.0618,  0.1147,  0.6737,  0.0634,  0.2753,  0.0670,
+        -0.0334,  0.0262,  1.0456,  1.1006,  0.4020,  0.0256,  0.1037,  0.3971],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:00:48 | INFO | output_dict['text_class'][0]: tensor([ 0.0103,  0.0385,  0.0041, -0.0789,  0.4758, -0.0372, -0.0548,  0.0468,
+        -0.0119, -0.0018,  0.0984, -0.0872,  0.1687, -0.0975,  0.6311, -0.0286,
+         0.0805,  0.1186,  0.6280,  0.1238,  0.2646, -0.0155,  0.2266,  0.2858],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:00:48 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 1., 0., 0., 0., 1.], device='cuda:0')
+2026-07-30 16:00:48 | INFO | output_dict['image_hash'][16][0]: tensor([-0.2341, -0.2573,  0.0187, -0.1251, -0.2251,  0.2281, -0.1164, -0.1533,
+         0.1554, -0.1730,  0.2743, -0.1651, -0.5592, -0.0717,  0.1180, -0.1698],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:00:48 | INFO | output_dict['text_hash'][16][0]: tensor([-0.0099, -0.2668,  0.1785, -0.0219, -0.4008,  0.2393, -0.0527, -0.1155,
+         0.0753, -0.1804,  0.2412, -0.1307, -0.3849,  0.0498, -0.0929, -0.1155],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:00:48 | INFO | output_dict['label_hash'][16][0]: tensor([-0.0798, -0.5238, -0.0716, -0.0956, -0.2992,  0.0547,  0.1021, -0.3840,
+        -0.0096, -0.2880,  0.2097, -0.1395, -0.7353,  0.1132, -0.0573, -0.1367],
+       device='cuda:0')
+2026-07-30 16:00:48 | INFO | Epoch 3 ==train== bit_total: 240000.0000, bit_correct_img: 233887.0000, bit_correct_txt: 226018.0000, sample_total: 10000.0000, sample_correct_img: 6031.0000, sample_correct_txt: 3724.0000, 
+2026-07-30 16:00:48 | INFO | Epoch 3 ==train== bit_acc_img: 0.9745, bit_acc_txt: 0.9417, bit_acc_avg: 0.9581, sample_acc_img: 0.6031, sample_acc_txt: 0.3724 sample_acc_avg: 0.4878
+2026-07-30 16:00:48 | INFO | Epoch 3 train average loss: 0.0695
+2026-07-30 16:00:48 | INFO | --- 梯度监控 Epoch 3 ---
+2026-07-30 16:00:48 | INFO |   CLIP_visual.proj: avg=1.92e-04  norm2=0.1704
+2026-07-30 16:00:48 | INFO |   CLIP_text_projection: avg=4.21e-04  norm2=0.2956
+2026-07-30 16:00:48 | INFO |   CLIP_ln_final: avg=1.47e-04  norm2=0.0060
+2026-07-30 16:00:48 | INFO |   img_linear_0: avg=2.09e-05  norm2=0.0389
+2026-07-30 16:00:48 | INFO |   img_linear_final: avg=1.87e-04  norm2=0.0815
+2026-07-30 16:00:48 | INFO |   txt_linear_0: avg=3.63e-05  norm2=0.0641
+2026-07-30 16:00:48 | INFO |   txt_linear_final: avg=2.78e-04  norm2=0.1162
+2026-07-30 16:00:48 | INFO | ----------------------------------------
+2026-07-30 16:00:48 | INFO | ===Valid===
+2026-07-30 16:00:55 | INFO | Epoch 3 valid_avg_loss: 0.1139
+2026-07-30 16:01:02 | INFO |  ==valid== bit_total: 120000.0000, bit_correct_img: 114835.0000, bit_correct_txt: 107847.0000, sample_total: 5000.0000, sample_correct_img: 2214.0000, sample_correct_txt: 875.0000, 
+2026-07-30 16:01:02 | INFO |  ==valid== bit_acc_img: 0.9570, bit_acc_txt: 0.8987, sample_acc_img: 0.4428, sample_acc_txt: 0.1750, sample_acc_avg: 0.3089 
+2026-07-30 16:01:02 | INFO |  🎉当前最佳模型-epoch 3! average_acc: 0.308900
+2026-07-30 16:01:03 | INFO | 💾 Model results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth Updated
+2026-07-30 16:01:03 | INFO | ===========Stage 1 - Training epoch: 4/5=============
+2026-07-30 16:01:03 | INFO | 📈 Epoch 4 开始时的学习率【按batch更新】:
+2026-07-30 16:01:03 | INFO |    - clip: 0.00000345
+2026-07-30 16:01:03 | INFO |    - adapter: 0.00034549
+2026-07-30 16:01:53 | INFO | output_dict['image_class'][0]: tensor([ 1.0456, -0.0042, -0.0665,  0.0194, -0.0570, -0.0473, -0.0014,  0.0544,
+         0.6185, -0.0013,  0.0480,  0.0959,  0.0409,  0.0337,  1.2198, -0.0762,
+        -0.0252, -0.0077, -0.0452, -0.1365, -0.0157, -0.0090,  0.0712, -0.0149],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:01:53 | INFO | output_dict['text_class'][0]: tensor([ 1.2172e+00,  1.0176e-02,  5.1744e-02,  4.0000e-02,  9.0681e-04,
+        -4.1841e-02,  5.8491e-02,  3.1861e-02,  2.0241e-01,  1.2699e-01,
+         1.9920e-02,  1.0073e-01, -1.4058e-02,  9.8588e-02,  6.3923e-01,
+        -6.2118e-02,  8.0823e-03,  1.0994e-02,  2.1874e-02, -3.2474e-02,
+        -3.8174e-02, -3.7411e-02,  6.3084e-02, -3.1445e-02], device='cuda:0',
+       grad_fn=<SelectBackward0>)
+2026-07-30 16:01:53 | INFO | output_dict['label'][0]: tensor([1., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        0., 0., 0., 0., 0., 0.], device='cuda:0')
+2026-07-30 16:01:53 | INFO | output_dict['image_hash'][16][0]: tensor([ 0.1533, -0.2486,  0.1491, -0.0512, -0.4272,  0.4089,  0.0402, -0.2916,
+        -0.0798, -0.4873,  0.2040,  0.2597, -0.1635, -0.0837, -0.2854, -0.1287],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:01:53 | INFO | output_dict['text_hash'][16][0]: tensor([ 0.0891, -0.1759,  0.0605,  0.0116, -0.3999,  0.3982, -0.0762, -0.2060,
+         0.0260, -0.4081,  0.3713,  0.3009, -0.0917, -0.0593, -0.2405, -0.1843],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:01:53 | INFO | output_dict['label_hash'][16][0]: tensor([ 0.1590, -0.2599,  0.1001, -0.0148, -0.3306,  0.4654, -0.0046, -0.2316,
+        -0.1407, -0.4825,  0.1729,  0.2762, -0.1539, -0.0596, -0.3128, -0.0969],
+       device='cuda:0')
+2026-07-30 16:01:53 | INFO | Epoch 4 ==train== bit_total: 240000.0000, bit_correct_img: 235488.0000, bit_correct_txt: 230416.0000, sample_total: 10000.0000, sample_correct_img: 6892.0000, sample_correct_txt: 5245.0000, 
+2026-07-30 16:01:53 | INFO | Epoch 4 ==train== bit_acc_img: 0.9812, bit_acc_txt: 0.9601, bit_acc_avg: 0.9706, sample_acc_img: 0.6892, sample_acc_txt: 0.5245 sample_acc_avg: 0.6069
+2026-07-30 16:01:53 | INFO | Epoch 4 train average loss: 0.0520
+2026-07-30 16:01:53 | INFO | --- 梯度监控 Epoch 4 ---
+2026-07-30 16:01:53 | INFO |   CLIP_visual.proj: avg=1.73e-04  norm2=0.1618
+2026-07-30 16:01:53 | INFO |   CLIP_text_projection: avg=2.78e-04  norm2=0.1949
+2026-07-30 16:01:53 | INFO |   CLIP_ln_final: avg=8.49e-05  norm2=0.0034
+2026-07-30 16:01:53 | INFO |   img_linear_0: avg=1.64e-05  norm2=0.0341
+2026-07-30 16:01:53 | INFO |   img_linear_final: avg=1.27e-04  norm2=0.0673
+2026-07-30 16:01:53 | INFO |   txt_linear_0: avg=2.54e-05  norm2=0.0443
+2026-07-30 16:01:53 | INFO |   txt_linear_final: avg=1.78e-04  norm2=0.0741
+2026-07-30 16:01:53 | INFO | ----------------------------------------
+2026-07-30 16:01:53 | INFO | ===Valid===
+2026-07-30 16:02:00 | INFO | Epoch 4 valid_avg_loss: 0.1147
+2026-07-30 16:02:08 | INFO |  ==valid== bit_total: 120000.0000, bit_correct_img: 114934.0000, bit_correct_txt: 107696.0000, sample_total: 5000.0000, sample_correct_img: 2260.0000, sample_correct_txt: 850.0000, 
+2026-07-30 16:02:08 | INFO |  ==valid== bit_acc_img: 0.9578, bit_acc_txt: 0.8975, sample_acc_img: 0.4520, sample_acc_txt: 0.1700, sample_acc_avg: 0.3110 
+2026-07-30 16:02:08 | INFO |  🎉当前最佳模型-epoch 4! average_acc: 0.311000
+2026-07-30 16:02:09 | INFO | 💾 Model results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth Updated
+2026-07-30 16:02:09 | INFO | ===========Stage 1 - Training epoch: 5/5=============
+2026-07-30 16:02:09 | INFO | 📈 Epoch 5 开始时的学习率【按batch更新】:
+2026-07-30 16:02:09 | INFO |    - clip: 0.00000095
+2026-07-30 16:02:09 | INFO |    - adapter: 0.00009549
+2026-07-30 16:02:58 | INFO | output_dict['image_class'][0]: tensor([-1.1477e-02, -4.2809e-02, -3.8899e-02, -7.1205e-02,  9.7170e-01,
+        -2.8075e-02, -5.3261e-02,  1.7110e-02,  2.8214e-02,  5.4766e-04,
+        -2.0689e-02, -1.7723e-02, -4.9393e-02, -7.7332e-02,  8.1707e-01,
+        -3.1244e-02, -2.7709e-02, -3.2700e-02,  9.0558e-01,  9.6456e-01,
+         2.5619e-01,  2.2354e-01,  3.4496e-01,  4.1108e-02], device='cuda:0',
+       grad_fn=<SelectBackward0>)
+2026-07-30 16:02:58 | INFO | output_dict['text_class'][0]: tensor([ 2.2577e-03, -2.8054e-02, -1.6859e-02,  1.1291e-01,  4.8357e-01,
+        -5.6231e-02, -5.6970e-02,  5.1762e-02, -6.6255e-04, -7.4077e-02,
+        -2.8387e-02, -1.2467e-01,  6.6113e-02, -1.0856e-01,  7.2354e-01,
+         8.9096e-03,  3.1775e-02, -6.4494e-02,  8.3372e-01,  1.0082e+00,
+         1.2878e-01,  2.6275e-01,  2.1161e-01,  1.1864e-01], device='cuda:0',
+       grad_fn=<SelectBackward0>)
+2026-07-30 16:02:58 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 1., 0., 0., 0., 0.], device='cuda:0')
+2026-07-30 16:02:58 | INFO | output_dict['image_hash'][16][0]: tensor([-3.5453e-04, -2.6940e-01, -3.7475e-02,  7.5299e-02, -3.7680e-01,
+         2.1246e-01, -7.7920e-02, -4.7983e-02, -1.1338e-01, -2.9888e-01,
+         1.6756e-01,  4.0012e-02, -5.2410e-01, -7.4521e-02, -8.0668e-02,
+        -2.7905e-01], device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:02:58 | INFO | output_dict['text_hash'][16][0]: tensor([-0.1384, -0.3047, -0.0379,  0.0296, -0.3130,  0.1358, -0.1637, -0.0899,
+        -0.0936, -0.2397,  0.2092,  0.0975, -0.4868, -0.0396, -0.0779, -0.3090],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:02:58 | INFO | output_dict['label_hash'][16][0]: tensor([ 2.1742e-04, -3.6003e-01, -7.1124e-02,  4.9299e-02, -3.3621e-01,
+         9.7122e-02, -3.4656e-02, -1.8291e-01, -6.1756e-02, -2.8894e-01,
+         9.9182e-02,  3.6325e-02, -6.3198e-01, -6.8555e-02, -9.9785e-02,
+        -2.7906e-01], device='cuda:0')
+2026-07-30 16:02:58 | INFO | Epoch 5 ==train== bit_total: 240000.0000, bit_correct_img: 236335.0000, bit_correct_txt: 232468.0000, sample_total: 10000.0000, sample_correct_img: 7407.0000, sample_correct_txt: 6180.0000, 
+2026-07-30 16:02:58 | INFO | Epoch 5 ==train== bit_acc_img: 0.9847, bit_acc_txt: 0.9686, bit_acc_avg: 0.9767, sample_acc_img: 0.7407, sample_acc_txt: 0.6180 sample_acc_avg: 0.6794
+2026-07-30 16:02:58 | INFO | Epoch 5 train average loss: 0.0435
+2026-07-30 16:02:58 | INFO | --- 梯度监控 Epoch 5 ---
+2026-07-30 16:02:58 | INFO |   CLIP_visual.proj: avg=1.84e-04  norm2=0.1636
+2026-07-30 16:02:58 | INFO |   CLIP_text_projection: avg=3.13e-04  norm2=0.2174
+2026-07-30 16:02:58 | INFO |   CLIP_ln_final: avg=9.13e-05  norm2=0.0038
+2026-07-30 16:02:58 | INFO |   img_linear_0: avg=2.04e-05  norm2=0.0372
+2026-07-30 16:02:58 | INFO |   img_linear_final: avg=1.67e-04  norm2=0.0743
+2026-07-30 16:02:58 | INFO |   txt_linear_0: avg=3.22e-05  norm2=0.0522
+2026-07-30 16:02:58 | INFO |   txt_linear_final: avg=2.20e-04  norm2=0.0855
+2026-07-30 16:02:58 | INFO | ----------------------------------------
+2026-07-30 16:02:58 | INFO | ===Valid===
+2026-07-30 16:03:05 | INFO | Epoch 5 valid_avg_loss: 0.1156
+2026-07-30 16:03:13 | INFO |  ==valid== bit_total: 120000.0000, bit_correct_img: 114953.0000, bit_correct_txt: 107696.0000, sample_total: 5000.0000, sample_correct_img: 2275.0000, sample_correct_txt: 850.0000, 
+2026-07-30 16:03:13 | INFO |  ==valid== bit_acc_img: 0.9579, bit_acc_txt: 0.8975, sample_acc_img: 0.4550, sample_acc_txt: 0.1700, sample_acc_avg: 0.3125 
+2026-07-30 16:03:13 | INFO |  🎉当前最佳模型-epoch 5! average_acc: 0.312500
+2026-07-30 16:03:14 | INFO | 💾 Model results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth Updated
+2026-07-30 16:03:14 | INFO | Finished training!!!
+2026-07-30 16:03:14 | INFO | 开始时间: 2026-07-30_15:55:55
+2026-07-30 16:03:14 | INFO | 训练结束时间: 2026-07-30_16:03:14
+2026-07-30 16:03:14 | INFO | 训练总耗时: 0:07:18.657002
+2026-07-30 16:03:14 | INFO | 最佳 acc_img: 0.455
+2026-07-30 16:03:14 | INFO | 最佳 acc_txt: 0.175
+2026-07-30 16:03:14 | INFO | 最佳epoch: 5, 最佳平均acc: 0.3125
+2026-07-30 16:03:14 | INFO | 📊 训练过程已保存到 Excel: results/temp/MLP-mirflickr25k-16bit_seed0/stage1_train.xlsx
+2026-07-30 16:03:14 | INFO | ============================================================
+
+
+
+2026-07-30 16:03:14 | INFO | ============================================================
+2026-07-30 16:03:14 | INFO |            ===== MLP-mirflickr25k-[16]bit =====
+2026-07-30 16:03:14 | INFO | ============================================================
+2026-07-30 16:03:14 | INFO | ✅ 随机种子设置为 0
+2026-07-30 16:03:14 | INFO | 消耗部分随机数0.8444218515250481,0.5488135039273248,tensor([0.4963]),tensor([0.3990], device='cuda:0')
+2026-07-30 16:03:14 | INFO | ✅ See result at: results/temp/MLP-mirflickr25k-16bit_seed0
+2026-07-30 16:03:14 | INFO | Config(dataset='mirflickr25k', pkl_file='pkl_dataset/mirflickr25k.pkl', images_dir='/hy-tmp/mirflickr25k', label_dim=24, query_num=5000, train_num=10000, retrieval_num=None, num_workers=10, mode='train', train_stage=2, stages={1: {'enable': 1, 'load_pretrained_model': False, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 1e-05, 'LabelProjector_lr': 0, 'adapter_lr': 0.001, 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99}, 2: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.01, 'mAP_mode': 'both', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'temperature': 0.4}, 3: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.0001, 'mAP_mode': 'real', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'initial_validate': True, 'temperature': 0.4}}, epochs=5, validate_freq=1, hash_model='MLP', clip_model_path=None, hash_dim=16, hash_dim_list=[16], collab_dim=None, batch_size=64, temperature=0.4, temperature_end=None, temperature_schedule='cosine', learnable_temperature=False, temperature_lr=0, margin=4, pos_margin=0.1, quant_mode='l2', supcon_similarity_type='relative', loss_weights=[1, 0, 0.1], w_text=1, dropout=0.0, clip_lr=0, adapter_lr=0, LabelProjector_lr=0.01, warmup_proportion=0.02, weight_decay=0.01, b2=0.99, mAP_mode='both', valid_d_type='hamming', initial_validate=False, need_tensorboard=False, need_valid_loss=True, save_model=True, save_just_best=True, result_dir='results/temp/MLP-mirflickr25k-16bit_seed0', log_dir='results/temp/MLP-mirflickr25k-16bit_seed0/train_test.log', tensorboard_dir='results/temp/MLP-mirflickr25k-16bit_seed0/stage0_tensorboard', checkpoint_dir='results/temp/MLP-mirflickr25k-16bit_seed0/checkpoints', stage_model_paths={1: 'results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth', 2: 'results/temp/MLP-mirflickr25k-16bit_seed0/projector_best_model.pth', 3: 'results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth'}, load_pretrained_model=True, pretrained_model_paths={}, test_model='results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth', eval_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.pkl', eval_compat_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval.pkl', save_bincode=True, eval_xlsx_path='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.xlsx', map_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], precision_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], recall_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], pr_rlist=None, d_type='hamming', seed=0, app_model_path='app_model/MLP_mirflickr25k_16bit_hash_model.pth', db_dir='./database', db_file='./database/MLP_mirflickr25k_16bit_hash_db.pkl', metadata_file='./database/MLP_mirflickr25k_16bit__hash_meta.json', db_type='hash')
+2026-07-30 16:03:14 | INFO | 开始时间: 2026-07-30_16:03:14
+2026-07-30 16:03:14 | INFO | =====load_data=====
+2026-07-30 16:03:14 | INFO | query_data: 5000
+2026-07-30 16:03:14 | INFO | train_data: 10000
+2026-07-30 16:03:14 | INFO | retrieval_data: 19581
+2026-07-30 16:03:14 | INFO | 第一个训练样本: ['d40 500mmf8nreflex red heels car wheel tire parking lot']
+2026-07-30 16:03:14 | INFO | =====load_model=====
+2026-07-30 16:03:18 | INFO | Stage 2: 标签映射
+2026-07-30 16:03:18 | INFO | 📂 load_trained_model from results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth
+2026-07-30 16:03:18 | INFO | 打印每个模块的部分参数初始情况
+2026-07-30 16:03:18 | INFO | [clip] tensor([-0.0015,  0.0001, -0.0041], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 16:03:18 | INFO | [adapter] tensor([ 0.0260,  0.0006, -0.0359], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 16:03:18 | INFO | [projector] tensor([ 0.0733,  0.1294, -0.1114], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 16:03:18 | INFO | [logit_scale] 0.916291
+2026-07-30 16:03:18 | INFO | [temperature] config=0.400000, learnable=False, effective=0.400000, logit_scale_exp=2.500000
+2026-07-30 16:03:18 | INFO | === setup_optimizer ===
+2026-07-30 16:03:18 | INFO | 🔥 可训练参数列表:
+2026-07-30 16:03:18 | INFO |  - LabelProjector.mo.layers.16.weight : 384 个参数
+2026-07-30 16:03:18 | INFO |  - LabelProjector.mo.layers.16.bias : 16 个参数
+2026-07-30 16:03:18 | INFO | 🔥 可训练参数总数: 400
+2026-07-30 16:03:19 | INFO | ===========Stage 2 - Training epoch: 1/5=============
+2026-07-30 16:03:19 | INFO | 📈 Epoch 1 开始时的学习率【按batch更新】:
+2026-07-30 16:03:19 | INFO |    - LabelProjector: 0.00000000
+2026-07-30 16:03:33 | INFO | output_dict['image_class'][0]: tensor([-1.1160e-02, -2.7481e-03,  9.2422e-04,  3.7444e-03,  2.0715e-02,
+        -2.8996e-02,  3.5352e-02, -1.3346e-02, -1.7802e-02,  1.1673e-02,
+        -2.0429e-02,  1.7651e-02, -1.6969e-02,  4.4859e-02,  9.1273e-01,
+        -9.2506e-03,  3.8988e-02,  7.6098e-02,  9.6887e-01, -1.1900e-01,
+         7.8898e-02, -3.1385e-02,  8.7738e-01, -1.5146e-02], device='cuda:0')
+2026-07-30 16:03:33 | INFO | output_dict['text_class'][0]: tensor([ 0.0436, -0.0370,  0.0225,  0.0217,  0.2547,  0.0099, -0.0718,  0.1428,
+        -0.0447, -0.0376,  0.0016, -0.0524,  0.0558, -0.0758,  1.2515, -0.0442,
+         0.2007,  0.0229,  0.7917,  0.0239,  0.2097, -0.0383,  0.7361,  0.2582],
+       device='cuda:0')
+2026-07-30 16:03:33 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 0., 0., 0., 1., 0.], device='cuda:0')
+2026-07-30 16:03:33 | INFO | output_dict['image_hash'][16][0]: tensor([ 0.2575, -0.6224,  0.2279, -0.4973, -0.6083, -0.3246, -0.1678, -0.5638,
+        -0.5857, -0.4006, -0.3448, -0.7858, -0.5716, -0.1143,  0.1013, -0.5089],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:03:33 | INFO | output_dict['text_hash'][16][0]: tensor([ 0.1318, -0.7196,  0.2457, -0.7970, -0.5805, -0.6573,  0.0510, -0.7852,
+        -0.7782, -0.4364, -0.3320, -0.8546, -0.7948, -0.1205, -0.0324, -0.6639],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:03:33 | INFO | output_dict['label_hash'][16][0]: tensor([ 0.2233, -0.6343,  0.1760, -0.6365, -0.5728, -0.4357, -0.1615, -0.5894,
+        -0.6991, -0.4540, -0.4004, -0.7540, -0.6604, -0.1810,  0.1026, -0.6083],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:03:33 | INFO | Epoch 1 ==train== bit_total: 240000.0000, bit_correct_img: 237026.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7793.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:03:33 | INFO | Epoch 1 ==train== bit_acc_img: 0.9876, bit_acc_txt: 0.9700, bit_acc_avg: 0.9788, sample_acc_img: 0.7793, sample_acc_txt: 0.6360 sample_acc_avg: 0.7077
+2026-07-30 16:03:33 | INFO | Epoch 1 train average loss: 3.3534
+2026-07-30 16:03:33 | INFO | --- 梯度监控 Epoch 1 ---
+2026-07-30 16:03:33 | INFO |   LabelProjector: avg=3.14e-03  norm2=0.1052
+2026-07-30 16:03:33 | INFO | ----------------------------------------
+2026-07-30 16:03:33 | INFO | ===Valid===
+2026-07-30 16:03:40 | INFO | Epoch 1 valid_avg_loss: 3.3361
+2026-07-30 16:03:40 | INFO | === Stage 2 label_mAP ===
+2026-07-30 16:04:20 | INFO | [label_mAP] 16 bit Image-to-Text mAP: 0.9641796154412525
+2026-07-30 16:04:20 | INFO | [label_mAP] 16 bit Text-to-Image mAP: 0.9641796154412525
+2026-07-30 16:04:20 | INFO | [label_mAP] 16 bit average mAP: 0.9641796154412525
+2026-07-30 16:04:20 | INFO |  🎉 当前16bit最佳label_mAP epoch 1! average_label_mAP: 0.964180
+2026-07-30 16:04:20 | INFO | === Label Overall ===
+2026-07-30 16:04:20 | INFO |  label_overall_avg_mAP: 0.964180
+2026-07-30 16:04:20 | INFO |  🎉 当前总体最佳label_mAP epoch 1! label_overall_avg_mAP: 0.964180
+2026-07-30 16:04:20 | INFO | === Stage 2 real mAP ===
+2026-07-30 16:05:00 | INFO | 16 bit Image-to-Text mAP: 0.8429431914087551
+2026-07-30 16:05:00 | INFO | 16 bit Text-to-Image mAP: 0.8301516684492214
+2026-07-30 16:05:00 | INFO | 16 bit average mAP: 0.8365474299289882
+2026-07-30 16:05:00 | INFO |  🎉当前16bit最佳模型-epoch 1! average_mAP: 0.836547
+2026-07-30 16:05:00 | INFO | === Overall ===
+2026-07-30 16:05:00 | INFO |  overall_avg_mAP: 0.836547
+2026-07-30 16:05:00 | INFO |  🎉当前总体最佳模型-epoch 1! overall_avg_mAP: 0.836547
+2026-07-30 16:05:01 | INFO | ===========Stage 2 - Training epoch: 2/5=============
+2026-07-30 16:05:01 | INFO | 📈 Epoch 2 开始时的学习率【按batch更新】:
+2026-07-30 16:05:01 | INFO |    - LabelProjector: 0.00904508
+2026-07-30 16:05:15 | INFO | output_dict['image_class'][0]: tensor([-0.0499, -0.0186,  0.0021,  0.0013,  1.0242, -0.0304,  1.0157, -0.0196,
+        -0.0124,  0.0700,  0.1137, -0.0973,  0.0039,  1.0161,  0.5258,  0.9604,
+        -0.0787,  1.1751,  0.9798, -0.1500,  0.2779,  0.0822,  0.0885,  1.1258],
+       device='cuda:0')
+2026-07-30 16:05:15 | INFO | output_dict['text_class'][0]: tensor([-1.8237e-02, -6.0809e-02, -2.5349e-02,  1.8496e-02,  1.0750e+00,
+         2.4115e-04,  9.8770e-01, -5.6808e-02, -1.8001e-02, -8.4040e-02,
+         1.0356e-01,  2.2850e-01, -1.7892e-01,  1.0871e+00,  8.1040e-01,
+         1.1179e+00,  2.0950e-01,  8.6810e-01,  1.0633e+00, -1.5048e-01,
+         5.0728e-01,  1.5986e-01,  2.9484e-01,  9.9665e-01], device='cuda:0')
+2026-07-30 16:05:15 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 1., 0., 0., 0., 0., 0., 0., 1., 1., 1., 0., 1.,
+        1., 0., 0., 0., 0., 1.], device='cuda:0')
+2026-07-30 16:05:15 | INFO | output_dict['image_hash'][16][0]: tensor([-0.4568, -1.7504, -0.0574,  0.5313,  0.6265,  0.1220, -0.4075, -1.3683,
+        -0.1160, -0.6565, -0.7981, -1.6691, -0.4866,  0.9176,  0.9592,  0.4600],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:05:15 | INFO | output_dict['text_hash'][16][0]: tensor([-0.2742, -2.0880, -0.0422,  0.6430,  0.5191, -0.0206, -0.5827, -1.6947,
+        -0.4760, -0.9121, -1.0042, -1.7377, -0.6070,  0.7485,  0.8180,  0.2257],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:05:15 | INFO | output_dict['label_hash'][16][0]: tensor([-0.1828, -1.9134, -0.2322,  0.2104,  0.5295, -0.1390, -0.2383, -1.6078,
+        -0.4754, -0.9873, -0.9978, -1.6515, -0.7196,  0.5460,  0.6910,  0.2063],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:05:15 | INFO | Epoch 2 ==train== bit_total: 240000.0000, bit_correct_img: 237284.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7982.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:05:15 | INFO | Epoch 2 ==train== bit_acc_img: 0.9887, bit_acc_txt: 0.9700, bit_acc_avg: 0.9794, sample_acc_img: 0.7982, sample_acc_txt: 0.6360 sample_acc_avg: 0.7171
+2026-07-30 16:05:15 | INFO | Epoch 2 train average loss: 3.3416
+2026-07-30 16:05:15 | INFO | --- 梯度监控 Epoch 2 ---
+2026-07-30 16:05:15 | INFO |   LabelProjector: avg=2.99e-03  norm2=0.0974
+2026-07-30 16:05:15 | INFO | ----------------------------------------
+2026-07-30 16:05:15 | INFO | ===Valid===
+2026-07-30 16:05:22 | INFO | Epoch 2 valid_avg_loss: 3.3056
+2026-07-30 16:05:22 | INFO | === Stage 2 label_mAP ===
+2026-07-30 16:06:02 | INFO | [label_mAP] 16 bit Image-to-Text mAP: 0.9656364359440861
+2026-07-30 16:06:02 | INFO | [label_mAP] 16 bit Text-to-Image mAP: 0.9656364359440861
+2026-07-30 16:06:02 | INFO | [label_mAP] 16 bit average mAP: 0.9656364359440861
+2026-07-30 16:06:02 | INFO |  🎉 当前16bit最佳label_mAP epoch 2! average_label_mAP: 0.965636
+2026-07-30 16:06:02 | INFO | === Label Overall ===
+2026-07-30 16:06:02 | INFO |  label_overall_avg_mAP: 0.965636
+2026-07-30 16:06:02 | INFO |  🎉 当前总体最佳label_mAP epoch 2! label_overall_avg_mAP: 0.965636
+2026-07-30 16:06:02 | INFO | === Stage 2 real mAP ===
+2026-07-30 16:06:42 | INFO | 16 bit Image-to-Text mAP: 0.8448423187112345
+2026-07-30 16:06:42 | INFO | 16 bit Text-to-Image mAP: 0.8309726971786336
+2026-07-30 16:06:42 | INFO | 16 bit average mAP: 0.8379075079449341
+2026-07-30 16:06:42 | INFO |  🎉当前16bit最佳模型-epoch 2! average_mAP: 0.837908
+2026-07-30 16:06:42 | INFO | === Overall ===
+2026-07-30 16:06:42 | INFO |  overall_avg_mAP: 0.837908
+2026-07-30 16:06:42 | INFO |  🎉当前总体最佳模型-epoch 2! overall_avg_mAP: 0.837908
+2026-07-30 16:06:43 | INFO | ===========Stage 2 - Training epoch: 3/5=============
+2026-07-30 16:06:43 | INFO | 📈 Epoch 3 开始时的学习率【按batch更新】:
+2026-07-30 16:06:43 | INFO |    - LabelProjector: 0.00654508
+2026-07-30 16:06:57 | INFO | output_dict['image_class'][0]: tensor([-0.0416, -0.0095, -0.0293,  0.1161,  1.0421, -0.0034,  0.0341, -0.0031,
+        -0.0282,  0.0457,  0.0327,  0.0115,  0.1385, -0.0624,  0.8190,  0.0393,
+        -0.0030,  0.0618,  1.0598,  1.0073,  0.1949,  0.1238,  0.3954,  0.8889],
+       device='cuda:0')
+2026-07-30 16:06:57 | INFO | output_dict['text_class'][0]: tensor([-0.0234, -0.0108,  0.0285, -0.0561,  1.0133, -0.0018, -0.0825,  0.0821,
+        -0.0296, -0.0131,  0.3162, -0.0916,  0.0119, -0.1933,  0.7858,  0.0244,
+         0.1479,  0.2891,  1.0947,  0.6581,  0.2401,  0.0189,  0.2066,  0.5919],
+       device='cuda:0')
+2026-07-30 16:06:57 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 1., 0., 0., 0., 1.], device='cuda:0')
+2026-07-30 16:06:57 | INFO | output_dict['image_hash'][16][0]: tensor([-1.2365, -0.8260, -0.3409, -1.2772,  0.7203, -1.3695, -0.7990, -0.8927,
+        -1.2346, -0.1361, -0.8646, -0.7459, -1.6652, -0.0245,  1.0275, -0.8424],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:06:57 | INFO | output_dict['text_hash'][16][0]: tensor([-0.7308, -0.6056, -0.0050, -1.0915,  0.0609, -1.2281, -0.8788, -0.7367,
+        -1.0627,  0.0189, -0.6621, -0.8711, -1.4496, -0.0039,  0.7255, -0.9703],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:06:57 | INFO | output_dict['label_hash'][16][0]: tensor([-1.0601, -0.9779, -0.4225, -1.2750,  0.6462, -1.5059, -0.6184, -1.1585,
+        -1.4042, -0.2319, -0.8704, -0.7609, -1.7689,  0.1384,  0.6529, -0.8230],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:06:57 | INFO | Epoch 3 ==train== bit_total: 240000.0000, bit_correct_img: 237395.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 8001.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:06:57 | INFO | Epoch 3 ==train== bit_acc_img: 0.9891, bit_acc_txt: 0.9700, bit_acc_avg: 0.9796, sample_acc_img: 0.8001, sample_acc_txt: 0.6360 sample_acc_avg: 0.7180
+2026-07-30 16:06:57 | INFO | Epoch 3 train average loss: 3.3301
+2026-07-30 16:06:57 | INFO | --- 梯度监控 Epoch 3 ---
+2026-07-30 16:06:57 | INFO |   LabelProjector: avg=1.90e-03  norm2=0.0612
+2026-07-30 16:06:57 | INFO | ----------------------------------------
+2026-07-30 16:06:57 | INFO | ===Valid===
+2026-07-30 16:07:05 | INFO | Epoch 3 valid_avg_loss: 3.3167
+2026-07-30 16:07:05 | INFO | === Stage 2 label_mAP ===
+2026-07-30 16:07:45 | INFO | [label_mAP] 16 bit Image-to-Text mAP: 0.9670937484790886
+2026-07-30 16:07:45 | INFO | [label_mAP] 16 bit Text-to-Image mAP: 0.9670937484790886
+2026-07-30 16:07:45 | INFO | [label_mAP] 16 bit average mAP: 0.9670937484790886
+2026-07-30 16:07:45 | INFO |  🎉 当前16bit最佳label_mAP epoch 3! average_label_mAP: 0.967094
+2026-07-30 16:07:45 | INFO | === Label Overall ===
+2026-07-30 16:07:45 | INFO |  label_overall_avg_mAP: 0.967094
+2026-07-30 16:07:45 | INFO |  🎉 当前总体最佳label_mAP epoch 3! label_overall_avg_mAP: 0.967094
+2026-07-30 16:07:45 | INFO | === Stage 2 real mAP ===
+2026-07-30 16:08:24 | INFO | 16 bit Image-to-Text mAP: 0.8456443887112568
+2026-07-30 16:08:24 | INFO | 16 bit Text-to-Image mAP: 0.835585600537873
+2026-07-30 16:08:24 | INFO | 16 bit average mAP: 0.8406149946245649
+2026-07-30 16:08:24 | INFO |  🎉当前16bit最佳模型-epoch 3! average_mAP: 0.840615
+2026-07-30 16:08:24 | INFO | === Overall ===
+2026-07-30 16:08:24 | INFO |  overall_avg_mAP: 0.840615
+2026-07-30 16:08:24 | INFO |  🎉当前总体最佳模型-epoch 3! overall_avg_mAP: 0.840615
+2026-07-30 16:08:25 | INFO | ===========Stage 2 - Training epoch: 4/5=============
+2026-07-30 16:08:25 | INFO | 📈 Epoch 4 开始时的学习率【按batch更新】:
+2026-07-30 16:08:25 | INFO |    - LabelProjector: 0.00345492
+2026-07-30 16:08:39 | INFO | output_dict['image_class'][0]: tensor([ 1.0460, -0.0097, -0.0553,  0.0288, -0.0432, -0.0407, -0.0227,  0.0150,
+         0.7955,  0.0140,  0.0674,  0.0675,  0.0291,  0.0060,  1.1334, -0.0667,
+        -0.0145, -0.0026, -0.0304, -0.1122, -0.0130, -0.0025,  0.0804, -0.0494],
+       device='cuda:0')
+2026-07-30 16:08:39 | INFO | output_dict['text_class'][0]: tensor([ 1.1977, -0.0029,  0.0144,  0.0371, -0.0116, -0.0409,  0.0361,  0.0438,
+         0.3020,  0.1108,  0.0233,  0.0903, -0.0177,  0.0763,  0.7260, -0.0445,
+        -0.0140,  0.0105,  0.0243, -0.0152, -0.0361, -0.0404,  0.0946, -0.0680],
+       device='cuda:0')
+2026-07-30 16:08:39 | INFO | output_dict['label'][0]: tensor([1., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        0., 0., 0., 0., 0., 0.], device='cuda:0')
+2026-07-30 16:08:39 | INFO | output_dict['image_hash'][16][0]: tensor([ 1.2215,  0.0474,  0.9555, -1.1041, -0.4241, -0.1441,  0.7451, -1.2098,
+        -1.2113, -1.1181,  0.4448, -0.1815,  0.4100, -0.0447, -0.9566, -0.7937],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:08:39 | INFO | output_dict['text_hash'][16][0]: tensor([ 0.9892,  0.0802,  0.4954, -0.8250, -0.0102,  0.1203,  0.3851, -1.0194,
+        -1.0497, -0.8405,  1.0180,  0.0497,  0.5754,  0.0754, -0.6689, -0.8560],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:08:39 | INFO | output_dict['label_hash'][16][0]: tensor([ 1.0830,  0.2366,  0.8882, -1.0967, -0.2694, -0.1339,  0.6300, -1.1177,
+        -1.2363, -0.9225,  0.2948, -0.0533,  0.4065,  0.0859, -0.9428, -0.6822],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:08:39 | INFO | Epoch 4 ==train== bit_total: 240000.0000, bit_correct_img: 237283.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7965.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:08:39 | INFO | Epoch 4 ==train== bit_acc_img: 0.9887, bit_acc_txt: 0.9700, bit_acc_avg: 0.9794, sample_acc_img: 0.7965, sample_acc_txt: 0.6360 sample_acc_avg: 0.7163
+2026-07-30 16:08:39 | INFO | Epoch 4 train average loss: 3.3208
+2026-07-30 16:08:39 | INFO | --- 梯度监控 Epoch 4 ---
+2026-07-30 16:08:39 | INFO |   LabelProjector: avg=2.44e-03  norm2=0.0763
+2026-07-30 16:08:39 | INFO | ----------------------------------------
+2026-07-30 16:08:39 | INFO | ===Valid===
+2026-07-30 16:08:47 | INFO | Epoch 4 valid_avg_loss: 3.2941
+2026-07-30 16:08:47 | INFO | === Stage 2 label_mAP ===
+2026-07-30 16:09:27 | INFO | [label_mAP] 16 bit Image-to-Text mAP: 0.9681292358665265
+2026-07-30 16:09:27 | INFO | [label_mAP] 16 bit Text-to-Image mAP: 0.9681292358665265
+2026-07-30 16:09:27 | INFO | [label_mAP] 16 bit average mAP: 0.9681292358665265
+2026-07-30 16:09:27 | INFO |  🎉 当前16bit最佳label_mAP epoch 4! average_label_mAP: 0.968129
+2026-07-30 16:09:27 | INFO | === Label Overall ===
+2026-07-30 16:09:27 | INFO |  label_overall_avg_mAP: 0.968129
+2026-07-30 16:09:27 | INFO |  🎉 当前总体最佳label_mAP epoch 4! label_overall_avg_mAP: 0.968129
+2026-07-30 16:09:27 | INFO | === Stage 2 real mAP ===
+2026-07-30 16:10:07 | INFO | 16 bit Image-to-Text mAP: 0.8453243640487025
+2026-07-30 16:10:07 | INFO | 16 bit Text-to-Image mAP: 0.8359688270812567
+2026-07-30 16:10:07 | INFO | 16 bit average mAP: 0.8406465955649796
+2026-07-30 16:10:07 | INFO |  🎉当前16bit最佳模型-epoch 4! average_mAP: 0.840647
+2026-07-30 16:10:07 | INFO | === Overall ===
+2026-07-30 16:10:07 | INFO |  overall_avg_mAP: 0.840647
+2026-07-30 16:10:07 | INFO |  🎉当前总体最佳模型-epoch 4! overall_avg_mAP: 0.840647
+2026-07-30 16:10:08 | INFO | ===========Stage 2 - Training epoch: 5/5=============
+2026-07-30 16:10:08 | INFO | 📈 Epoch 5 开始时的学习率【按batch更新】:
+2026-07-30 16:10:08 | INFO |    - LabelProjector: 0.00095492
+2026-07-30 16:10:22 | INFO | output_dict['image_class'][0]: tensor([-1.1477e-02, -4.2809e-02, -3.8899e-02, -7.1205e-02,  9.7170e-01,
+        -2.8075e-02, -5.3261e-02,  1.7110e-02,  2.8214e-02,  5.4749e-04,
+        -2.0690e-02, -1.7723e-02, -4.9393e-02, -7.7333e-02,  8.1707e-01,
+        -3.1244e-02, -2.7709e-02, -3.2699e-02,  9.0558e-01,  9.6456e-01,
+         2.5619e-01,  2.2354e-01,  3.4496e-01,  4.1108e-02], device='cuda:0')
+2026-07-30 16:10:22 | INFO | output_dict['text_class'][0]: tensor([ 2.2575e-03, -2.8054e-02, -1.6859e-02,  1.1291e-01,  4.8357e-01,
+        -5.6231e-02, -5.6970e-02,  5.1762e-02, -6.6264e-04, -7.4077e-02,
+        -2.8387e-02, -1.2467e-01,  6.6113e-02, -1.0856e-01,  7.2354e-01,
+         8.9095e-03,  3.1775e-02, -6.4494e-02,  8.3372e-01,  1.0082e+00,
+         1.2878e-01,  2.6275e-01,  2.1161e-01,  1.1864e-01], device='cuda:0')
+2026-07-30 16:10:22 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 1., 0., 0., 0., 0.], device='cuda:0')
+2026-07-30 16:10:22 | INFO | output_dict['image_hash'][16][0]: tensor([-0.5412, -0.4829, -0.3069, -0.8910,  0.2266, -1.1605, -0.9782, -0.4622,
+        -1.3472, -0.2310, -0.9339, -0.0456, -1.3601, -0.7783,  0.6262, -1.0438],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:10:22 | INFO | output_dict['text_hash'][16][0]: tensor([-0.8265, -0.3649, -0.3197, -0.9182,  0.3694, -1.1524, -0.9425, -0.4684,
+        -1.2693, -0.0957, -0.8360, -0.0993, -1.3398, -0.8511,  0.5453, -1.0165],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:10:22 | INFO | output_dict['label_hash'][16][0]: tensor([-0.2621, -0.5768, -0.5684, -1.1062,  0.1750, -1.1706, -0.8737, -0.5821,
+        -1.4026, -0.4138, -1.0035, -0.1985, -1.4908, -0.9086,  0.4913, -1.0574],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:10:22 | INFO | Epoch 5 ==train== bit_total: 240000.0000, bit_correct_img: 236710.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7626.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:10:22 | INFO | Epoch 5 ==train== bit_acc_img: 0.9863, bit_acc_txt: 0.9700, bit_acc_avg: 0.9782, sample_acc_img: 0.7626, sample_acc_txt: 0.6360 sample_acc_avg: 0.6993
+2026-07-30 16:10:22 | INFO | Epoch 5 train average loss: 3.3225
+2026-07-30 16:10:22 | INFO | --- 梯度监控 Epoch 5 ---
+2026-07-30 16:10:22 | INFO |   LabelProjector: avg=2.03e-03  norm2=0.0725
+2026-07-30 16:10:22 | INFO | ----------------------------------------
+2026-07-30 16:10:22 | INFO | ===Valid===
+2026-07-30 16:10:29 | INFO | Epoch 5 valid_avg_loss: 3.2936
+2026-07-30 16:10:29 | INFO | === Stage 2 label_mAP ===
+2026-07-30 16:11:09 | INFO | [label_mAP] 16 bit Image-to-Text mAP: 0.9680870690242599
+2026-07-30 16:11:09 | INFO | [label_mAP] 16 bit Text-to-Image mAP: 0.9680870690242599
+2026-07-30 16:11:09 | INFO | [label_mAP] 16 bit average mAP: 0.9680870690242599
+2026-07-30 16:11:09 | INFO |  16bit最佳label_mAP epoch 4! average_label_mAP: 0.968129
+2026-07-30 16:11:09 | INFO | 总体最佳label_mAP epoch 4! label_overall_avg_mAP: 0.968129
+2026-07-30 16:11:09 | INFO | === Stage 2 real mAP ===
+2026-07-30 16:11:49 | INFO | 16 bit Image-to-Text mAP: 0.8453360278340252
+2026-07-30 16:11:49 | INFO | 16 bit Text-to-Image mAP: 0.8359838573599817
+2026-07-30 16:11:49 | INFO | 16 bit average mAP: 0.8406599425970034
+2026-07-30 16:11:49 | INFO |  🎉当前16bit最佳模型-epoch 5! average_mAP: 0.840660
+2026-07-30 16:11:49 | INFO | === Overall ===
+2026-07-30 16:11:49 | INFO |  overall_avg_mAP: 0.840660
+2026-07-30 16:11:49 | INFO |  🎉当前总体最佳模型-epoch 5! overall_avg_mAP: 0.840660
+2026-07-30 16:11:50 | INFO | Finished training!!!
+2026-07-30 16:11:50 | INFO | 开始时间: 2026-07-30_16:03:14
+2026-07-30 16:11:50 | INFO | 训练结束时间: 2026-07-30_16:11:50
+2026-07-30 16:11:50 | INFO | 训练总耗时: 0:08:35.819467
+2026-07-30 16:11:50 | INFO | 最佳label_mAP epoch: {16: 4}, 最佳label平均mAP: {16: 0.9681292358665265}
+2026-07-30 16:11:50 | INFO | 最佳label总体epoch: 4, 最佳label总体平均mAP: 0.9681292358665265
+2026-07-30 16:11:50 | INFO | 最佳Image-to-Text epoch: {16: 3} mAP: {16: 0.8456443887112568}
+2026-07-30 16:11:50 | INFO | 最佳Text-to-Image epoch: {16: 5} mAP: {16: 0.8359838573599817}
+2026-07-30 16:11:50 | INFO | 最佳epoch: {16: 5}, 最佳平均mAP: {16: 0.8406599425970034}
+2026-07-30 16:11:50 | INFO | 最佳总体epoch: 5, 最佳总体平均mAP: 0.8406599425970034
+2026-07-30 16:11:50 | INFO | 📊 训练过程已保存到 Excel: results/temp/MLP-mirflickr25k-16bit_seed0/stage2_train.xlsx
+2026-07-30 16:11:50 | INFO | ============================================================
+
+
+
+2026-07-30 16:11:50 | INFO | ============================================================
+2026-07-30 16:11:50 | INFO |            ===== MLP-mirflickr25k-[16]bit =====
+2026-07-30 16:11:50 | INFO | ============================================================
+2026-07-30 16:11:50 | INFO | ✅ 随机种子设置为 0
+2026-07-30 16:11:50 | INFO | 消耗部分随机数0.8444218515250481,0.5488135039273248,tensor([0.4963]),tensor([0.3990], device='cuda:0')
+2026-07-30 16:11:50 | INFO | ✅ See result at: results/temp/MLP-mirflickr25k-16bit_seed0
+2026-07-30 16:11:50 | INFO | Config(dataset='mirflickr25k', pkl_file='pkl_dataset/mirflickr25k.pkl', images_dir='/hy-tmp/mirflickr25k', label_dim=24, query_num=5000, train_num=10000, retrieval_num=None, num_workers=10, mode='train', train_stage=3, stages={1: {'enable': 1, 'load_pretrained_model': False, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 1e-05, 'LabelProjector_lr': 0, 'adapter_lr': 0.001, 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99}, 2: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.01, 'mAP_mode': 'both', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'temperature': 0.4}, 3: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.0001, 'mAP_mode': 'real', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'initial_validate': True, 'temperature': 0.4}}, epochs=5, validate_freq=1, hash_model='MLP', clip_model_path=None, hash_dim=16, hash_dim_list=[16], collab_dim=None, batch_size=64, temperature=0.4, temperature_end=None, temperature_schedule='cosine', learnable_temperature=False, temperature_lr=0, margin=4, pos_margin=0.1, quant_mode='l2', supcon_similarity_type='relative', loss_weights=[1, 0, 0.1], w_text=1, dropout=0.0, clip_lr=0, adapter_lr=0, LabelProjector_lr=0.0001, warmup_proportion=0.02, weight_decay=0.01, b2=0.99, mAP_mode='real', valid_d_type='hamming', initial_validate=True, need_tensorboard=False, need_valid_loss=True, save_model=True, save_just_best=True, result_dir='results/temp/MLP-mirflickr25k-16bit_seed0', log_dir='results/temp/MLP-mirflickr25k-16bit_seed0/train_test.log', tensorboard_dir='results/temp/MLP-mirflickr25k-16bit_seed0/stage0_tensorboard', checkpoint_dir='results/temp/MLP-mirflickr25k-16bit_seed0/checkpoints', stage_model_paths={1: 'results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth', 2: 'results/temp/MLP-mirflickr25k-16bit_seed0/projector_best_model.pth', 3: 'results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth'}, load_pretrained_model=True, pretrained_model_paths={}, test_model='results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth', eval_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.pkl', eval_compat_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval.pkl', save_bincode=True, eval_xlsx_path='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.xlsx', map_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], precision_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], recall_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], pr_rlist=None, d_type='hamming', seed=0, app_model_path='app_model/MLP_mirflickr25k_16bit_hash_model.pth', db_dir='./database', db_file='./database/MLP_mirflickr25k_16bit_hash_db.pkl', metadata_file='./database/MLP_mirflickr25k_16bit__hash_meta.json', db_type='hash')
+2026-07-30 16:11:50 | INFO | 开始时间: 2026-07-30_16:11:50
+2026-07-30 16:11:50 | INFO | =====load_data=====
+2026-07-30 16:11:50 | INFO | query_data: 5000
+2026-07-30 16:11:50 | INFO | train_data: 10000
+2026-07-30 16:11:50 | INFO | retrieval_data: 19581
+2026-07-30 16:11:50 | INFO | 第一个训练样本: ['d40 500mmf8nreflex red heels car wheel tire parking lot']
+2026-07-30 16:11:50 | INFO | =====load_model=====
+2026-07-30 16:11:53 | INFO | Stage 3: 图文哈希空间校准
+2026-07-30 16:11:54 | INFO | 📂 load_trained_model from results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth
+2026-07-30 16:11:54 | INFO | 📂 load_trained_model from results/temp/MLP-mirflickr25k-16bit_seed0/projector_best_model.pth
+2026-07-30 16:11:54 | INFO | 打印每个模块的部分参数初始情况
+2026-07-30 16:11:54 | INFO | [clip] tensor([-0.0015,  0.0001, -0.0041], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 16:11:54 | INFO | [adapter] tensor([ 0.0260,  0.0006, -0.0359], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 16:11:54 | INFO | [projector] tensor([0.3186, 0.0165, 0.0284], device='cuda:0', grad_fn=<SliceBackward0>)
+2026-07-30 16:11:54 | INFO | [logit_scale] 0.916291
+2026-07-30 16:11:54 | INFO | [temperature] config=0.400000, learnable=False, effective=0.400000, logit_scale_exp=2.500000
+2026-07-30 16:11:54 | INFO | === setup_optimizer ===
+2026-07-30 16:11:54 | INFO | 🔥 可训练参数列表:
+2026-07-30 16:11:54 | INFO |  - LabelProjector.mo.layers.16.weight : 384 个参数
+2026-07-30 16:11:54 | INFO |  - LabelProjector.mo.layers.16.bias : 16 个参数
+2026-07-30 16:11:54 | INFO | 🔥 可训练参数总数: 400
+2026-07-30 16:11:54 | INFO | --- Initial validation at epoch 0.0 before training ---
+2026-07-30 16:11:54 | INFO | ===Valid===
+2026-07-30 16:12:02 | INFO | Epoch 0.0 valid_avg_loss: 4.7586
+2026-07-30 16:12:42 | INFO | 16 bit Image-to-Text mAP: 0.8453360278340252
+2026-07-30 16:12:42 | INFO | 16 bit Text-to-Image mAP: 0.8359838573599817
+2026-07-30 16:12:42 | INFO | 16 bit average mAP: 0.8406599425970034
+2026-07-30 16:12:42 | INFO |  🎉当前16bit最佳模型-epoch 0.0! average_mAP: 0.840660
+2026-07-30 16:12:42 | INFO | === Overall ===
+2026-07-30 16:12:42 | INFO |  overall_avg_mAP: 0.840660
+2026-07-30 16:12:42 | INFO |  🎉当前总体最佳模型-epoch 0.0! overall_avg_mAP: 0.840660
+2026-07-30 16:12:43 | INFO | ===========Stage 3 - Training epoch: 1/5=============
+2026-07-30 16:12:43 | INFO | 📈 Epoch 1 开始时的学习率【按batch更新】:
+2026-07-30 16:12:43 | INFO |    - clip: 0.00000000
+2026-07-30 16:12:43 | INFO |    - adapter: 0.00000000
+2026-07-30 16:12:43 | INFO |    - LabelProjector: 0.00000000
+2026-07-30 16:12:57 | INFO | output_dict['image_class'][0]: tensor([-1.1160e-02, -2.7481e-03,  9.2422e-04,  3.7444e-03,  2.0715e-02,
+        -2.8996e-02,  3.5352e-02, -1.3346e-02, -1.7802e-02,  1.1673e-02,
+        -2.0429e-02,  1.7651e-02, -1.6969e-02,  4.4859e-02,  9.1273e-01,
+        -9.2506e-03,  3.8988e-02,  7.6098e-02,  9.6887e-01, -1.1900e-01,
+         7.8898e-02, -3.1385e-02,  8.7738e-01, -1.5146e-02], device='cuda:0')
+2026-07-30 16:12:57 | INFO | output_dict['text_class'][0]: tensor([ 0.0436, -0.0370,  0.0225,  0.0217,  0.2547,  0.0099, -0.0718,  0.1428,
+        -0.0447, -0.0376,  0.0016, -0.0524,  0.0558, -0.0758,  1.2515, -0.0442,
+         0.2007,  0.0229,  0.7917,  0.0239,  0.2097, -0.0383,  0.7361,  0.2582],
+       device='cuda:0')
+2026-07-30 16:12:57 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 0., 0., 0., 1., 0.], device='cuda:0')
+2026-07-30 16:12:57 | INFO | output_dict['image_hash'][16][0]: tensor([ 0.6135, -0.7508,  0.5063, -0.4616, -0.7915, -0.4802, -0.4981, -0.7098,
+        -0.4572, -0.6086, -0.4347, -1.0905, -0.7208, -0.3376,  0.4296, -0.6927],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:12:57 | INFO | output_dict['text_hash'][16][0]: tensor([ 0.3831, -0.9811,  0.5793, -0.9511, -0.7308, -0.9768, -0.1341, -1.0622,
+        -0.8006, -0.7978, -0.4807, -1.2454, -1.0327, -0.3246,  0.2391, -0.9413],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:12:57 | INFO | output_dict['label_hash'][16][0]: tensor([ 0.5328, -0.7562,  0.4758, -0.6246, -0.7125, -0.6253, -0.4903, -0.7484,
+        -0.6095, -0.6817, -0.4935, -1.0202, -0.8350, -0.4374,  0.4545, -0.8030],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:12:57 | INFO | Epoch 1 ==train== bit_total: 240000.0000, bit_correct_img: 237026.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7793.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:12:57 | INFO | Epoch 1 ==train== bit_acc_img: 0.9876, bit_acc_txt: 0.9700, bit_acc_avg: 0.9788, sample_acc_img: 0.7793, sample_acc_txt: 0.6360 sample_acc_avg: 0.7077
+2026-07-30 16:12:57 | INFO | Epoch 1 train average loss: 4.4134
+2026-07-30 16:12:57 | INFO | --- 梯度监控 Epoch 1 ---
+2026-07-30 16:12:57 | INFO |   LabelProjector: avg=3.03e-03  norm2=0.0994
+2026-07-30 16:12:57 | INFO | ----------------------------------------
+2026-07-30 16:12:57 | INFO | ===Valid===
+2026-07-30 16:13:05 | INFO | Epoch 1 valid_avg_loss: 4.7637
+2026-07-30 16:13:45 | INFO | 16 bit Image-to-Text mAP: 0.8481185219923977
+2026-07-30 16:13:45 | INFO | 16 bit Text-to-Image mAP: 0.8344347608934812
+2026-07-30 16:13:45 | INFO | 16 bit average mAP: 0.8412766414429395
+2026-07-30 16:13:45 | INFO |  🎉当前16bit最佳模型-epoch 1! average_mAP: 0.841277
+2026-07-30 16:13:45 | INFO | === Overall ===
+2026-07-30 16:13:45 | INFO |  overall_avg_mAP: 0.841277
+2026-07-30 16:13:45 | INFO |  🎉当前总体最佳模型-epoch 1! overall_avg_mAP: 0.841277
+2026-07-30 16:13:46 | INFO | ===========Stage 3 - Training epoch: 2/5=============
+2026-07-30 16:13:46 | INFO | 📈 Epoch 2 开始时的学习率【按batch更新】:
+2026-07-30 16:13:46 | INFO |    - clip: 0.00000000
+2026-07-30 16:13:46 | INFO |    - adapter: 0.00000000
+2026-07-30 16:13:46 | INFO |    - LabelProjector: 0.00009045
+2026-07-30 16:14:00 | INFO | output_dict['image_class'][0]: tensor([-0.0499, -0.0186,  0.0021,  0.0013,  1.0242, -0.0304,  1.0157, -0.0196,
+        -0.0124,  0.0700,  0.1137, -0.0973,  0.0039,  1.0161,  0.5258,  0.9604,
+        -0.0787,  1.1751,  0.9798, -0.1500,  0.2779,  0.0822,  0.0885,  1.1258],
+       device='cuda:0')
+2026-07-30 16:14:00 | INFO | output_dict['text_class'][0]: tensor([-1.8237e-02, -6.0809e-02, -2.5349e-02,  1.8496e-02,  1.0750e+00,
+         2.4115e-04,  9.8770e-01, -5.6808e-02, -1.8001e-02, -8.4040e-02,
+         1.0356e-01,  2.2850e-01, -1.7892e-01,  1.0871e+00,  8.1040e-01,
+         1.1179e+00,  2.0950e-01,  8.6810e-01,  1.0633e+00, -1.5048e-01,
+         5.0728e-01,  1.5986e-01,  2.9484e-01,  9.9665e-01], device='cuda:0')
+2026-07-30 16:14:00 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 1., 0., 0., 0., 0., 0., 0., 1., 1., 1., 0., 1.,
+        1., 0., 0., 0., 0., 1.], device='cuda:0')
+2026-07-30 16:14:00 | INFO | output_dict['image_hash'][16][0]: tensor([-0.1306, -1.9045, -0.2143,  0.4709,  0.7641,  0.2195, -0.5096, -1.4674,
+        -0.2692, -0.8652, -0.9568, -1.6424, -0.5082,  1.1458,  1.0516,  0.3880],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:14:00 | INFO | output_dict['text_hash'][16][0]: tensor([ 0.1196, -2.2812, -0.1421,  0.6298,  0.6002,  0.0569, -0.7116, -1.8446,
+        -0.6560, -1.1604, -1.1370, -1.6513, -0.6874,  0.9478,  0.8910,  0.1434],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:14:00 | INFO | output_dict['label_hash'][16][0]: tensor([ 0.1944, -2.1165, -0.3249,  0.0969,  0.6205, -0.1102, -0.2916, -1.7510,
+        -0.7038, -1.3060, -1.1414, -1.6043, -0.8129,  0.7108,  0.7502,  0.1037],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:14:00 | INFO | Epoch 2 ==train== bit_total: 240000.0000, bit_correct_img: 237284.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7982.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:14:00 | INFO | Epoch 2 ==train== bit_acc_img: 0.9887, bit_acc_txt: 0.9700, bit_acc_avg: 0.9794, sample_acc_img: 0.7982, sample_acc_txt: 0.6360 sample_acc_avg: 0.7171
+2026-07-30 16:14:00 | INFO | Epoch 2 train average loss: 4.3973
+2026-07-30 16:14:00 | INFO | --- 梯度监控 Epoch 2 ---
+2026-07-30 16:14:00 | INFO |   LabelProjector: avg=2.47e-03  norm2=0.0761
+2026-07-30 16:14:00 | INFO | ----------------------------------------
+2026-07-30 16:14:00 | INFO | ===Valid===
+2026-07-30 16:14:07 | INFO | Epoch 2 valid_avg_loss: 4.7688
+2026-07-30 16:14:47 | INFO | 16 bit Image-to-Text mAP: 0.8473649500759141
+2026-07-30 16:14:47 | INFO | 16 bit Text-to-Image mAP: 0.8340684998785278
+2026-07-30 16:14:47 | INFO | 16 bit average mAP: 0.8407167249772209
+2026-07-30 16:14:47 | INFO |  16bit最佳模型-epoch 1! average_mAP: 0.841277
+2026-07-30 16:14:47 | INFO | 总体最佳模型-epoch 1! overall_avg_mAP: 0.841277
+2026-07-30 16:14:47 | INFO | ===========Stage 3 - Training epoch: 3/5=============
+2026-07-30 16:14:47 | INFO | 📈 Epoch 3 开始时的学习率【按batch更新】:
+2026-07-30 16:14:47 | INFO |    - clip: 0.00000000
+2026-07-30 16:14:47 | INFO |    - adapter: 0.00000000
+2026-07-30 16:14:47 | INFO |    - LabelProjector: 0.00006545
+2026-07-30 16:15:02 | INFO | output_dict['image_class'][0]: tensor([-0.0416, -0.0095, -0.0293,  0.1161,  1.0421, -0.0034,  0.0341, -0.0031,
+        -0.0282,  0.0457,  0.0327,  0.0115,  0.1385, -0.0624,  0.8190,  0.0393,
+        -0.0030,  0.0618,  1.0598,  1.0073,  0.1949,  0.1238,  0.3954,  0.8889],
+       device='cuda:0')
+2026-07-30 16:15:02 | INFO | output_dict['text_class'][0]: tensor([-0.0234, -0.0108,  0.0285, -0.0561,  1.0133, -0.0018, -0.0825,  0.0821,
+        -0.0296, -0.0131,  0.3162, -0.0916,  0.0119, -0.1933,  0.7858,  0.0244,
+         0.1479,  0.2891,  1.0947,  0.6581,  0.2401,  0.0189,  0.2066,  0.5919],
+       device='cuda:0')
+2026-07-30 16:15:02 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 1., 0., 0., 0., 1.], device='cuda:0')
+2026-07-30 16:15:02 | INFO | output_dict['image_hash'][16][0]: tensor([-1.1492, -0.8881, -0.3902, -1.3736,  0.8657, -1.3074, -0.6638, -0.9567,
+        -1.3200, -0.3531, -0.9679, -0.6188, -1.6032,  0.1146,  1.1291, -0.7970],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:15:02 | INFO | output_dict['text_hash'][16][0]: tensor([-0.6265, -0.6575, -0.0600, -1.1711,  0.1575, -1.1768, -0.7818, -0.7923,
+        -1.1193, -0.1484, -0.7442, -0.7852, -1.3814,  0.0920,  0.8239, -0.9506],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:15:02 | INFO | output_dict['label_hash'][16][0]: tensor([-0.9840, -1.0650, -0.4791, -1.3664,  0.7767, -1.4558, -0.4929, -1.2365,
+        -1.5139, -0.4606, -0.9604, -0.6438, -1.7344,  0.2819,  0.7485, -0.7926],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:15:02 | INFO | Epoch 3 ==train== bit_total: 240000.0000, bit_correct_img: 237395.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 8001.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:15:02 | INFO | Epoch 3 ==train== bit_acc_img: 0.9891, bit_acc_txt: 0.9700, bit_acc_avg: 0.9796, sample_acc_img: 0.8001, sample_acc_txt: 0.6360 sample_acc_avg: 0.7180
+2026-07-30 16:15:02 | INFO | Epoch 3 train average loss: 4.3804
+2026-07-30 16:15:02 | INFO | --- 梯度监控 Epoch 3 ---
+2026-07-30 16:15:02 | INFO |   LabelProjector: avg=2.08e-03  norm2=0.0669
+2026-07-30 16:15:02 | INFO | ----------------------------------------
+2026-07-30 16:15:02 | INFO | ===Valid===
+2026-07-30 16:15:09 | INFO | Epoch 3 valid_avg_loss: 4.7672
+2026-07-30 16:15:49 | INFO | 16 bit Image-to-Text mAP: 0.846845047115265
+2026-07-30 16:15:49 | INFO | 16 bit Text-to-Image mAP: 0.8340198194285279
+2026-07-30 16:15:49 | INFO | 16 bit average mAP: 0.8404324332718964
+2026-07-30 16:15:49 | INFO |  16bit最佳模型-epoch 1! average_mAP: 0.841277
+2026-07-30 16:15:49 | INFO | 总体最佳模型-epoch 1! overall_avg_mAP: 0.841277
+2026-07-30 16:15:49 | INFO | ===========Stage 3 - Training epoch: 4/5=============
+2026-07-30 16:15:49 | INFO | 📈 Epoch 4 开始时的学习率【按batch更新】:
+2026-07-30 16:15:49 | INFO |    - clip: 0.00000000
+2026-07-30 16:15:49 | INFO |    - adapter: 0.00000000
+2026-07-30 16:15:49 | INFO |    - LabelProjector: 0.00003455
+2026-07-30 16:16:04 | INFO | output_dict['image_class'][0]: tensor([ 1.0460, -0.0097, -0.0553,  0.0288, -0.0432, -0.0407, -0.0227,  0.0150,
+         0.7955,  0.0140,  0.0674,  0.0675,  0.0291,  0.0060,  1.1334, -0.0667,
+        -0.0145, -0.0026, -0.0304, -0.1122, -0.0130, -0.0025,  0.0804, -0.0494],
+       device='cuda:0')
+2026-07-30 16:16:04 | INFO | output_dict['text_class'][0]: tensor([ 1.1977, -0.0029,  0.0144,  0.0371, -0.0116, -0.0409,  0.0361,  0.0438,
+         0.3020,  0.1108,  0.0233,  0.0903, -0.0177,  0.0763,  0.7260, -0.0445,
+        -0.0140,  0.0105,  0.0243, -0.0152, -0.0361, -0.0404,  0.0946, -0.0680],
+       device='cuda:0')
+2026-07-30 16:16:04 | INFO | output_dict['label'][0]: tensor([1., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        0., 0., 0., 0., 0., 0.], device='cuda:0')
+2026-07-30 16:16:04 | INFO | output_dict['image_hash'][16][0]: tensor([ 1.2845, -0.0285,  0.9216, -1.1575, -0.3496, -0.1015,  0.7881, -1.2642,
+        -1.2920, -1.2077,  0.3678, -0.1356,  0.4371, -0.0614, -0.9083, -0.7619],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:16:04 | INFO | output_dict['text_hash'][16][0]: tensor([ 1.0519,  0.0070,  0.4568, -0.8730,  0.0629,  0.1670,  0.4338, -1.0643,
+        -1.1243, -0.9234,  0.9594,  0.0998,  0.6071,  0.0706, -0.6196, -0.8275],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:16:04 | INFO | output_dict['label_hash'][16][0]: tensor([ 1.1434,  0.1625,  0.8504, -1.1529, -0.1917, -0.0911,  0.6688, -1.1779,
+        -1.3216, -1.0141,  0.2125, -0.0082,  0.4297,  0.0684, -0.8964, -0.6486],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:16:04 | INFO | Epoch 4 ==train== bit_total: 240000.0000, bit_correct_img: 237283.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7965.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:16:04 | INFO | Epoch 4 ==train== bit_acc_img: 0.9887, bit_acc_txt: 0.9700, bit_acc_avg: 0.9794, sample_acc_img: 0.7965, sample_acc_txt: 0.6360 sample_acc_avg: 0.7163
+2026-07-30 16:16:04 | INFO | Epoch 4 train average loss: 4.3792
+2026-07-30 16:16:04 | INFO | --- 梯度监控 Epoch 4 ---
+2026-07-30 16:16:04 | INFO |   LabelProjector: avg=3.17e-03  norm2=0.1060
+2026-07-30 16:16:04 | INFO | ----------------------------------------
+2026-07-30 16:16:04 | INFO | ===Valid===
+2026-07-30 16:16:11 | INFO | Epoch 4 valid_avg_loss: 4.7657
+2026-07-30 16:16:51 | INFO | 16 bit Image-to-Text mAP: 0.8466637254548609
+2026-07-30 16:16:51 | INFO | 16 bit Text-to-Image mAP: 0.8339305374654996
+2026-07-30 16:16:51 | INFO | 16 bit average mAP: 0.8402971314601803
+2026-07-30 16:16:51 | INFO |  16bit最佳模型-epoch 1! average_mAP: 0.841277
+2026-07-30 16:16:51 | INFO | 总体最佳模型-epoch 1! overall_avg_mAP: 0.841277
+2026-07-30 16:16:51 | INFO | ===========Stage 3 - Training epoch: 5/5=============
+2026-07-30 16:16:51 | INFO | 📈 Epoch 5 开始时的学习率【按batch更新】:
+2026-07-30 16:16:51 | INFO |    - clip: 0.00000000
+2026-07-30 16:16:51 | INFO |    - adapter: 0.00000000
+2026-07-30 16:16:51 | INFO |    - LabelProjector: 0.00000955
+2026-07-30 16:17:05 | INFO | output_dict['image_class'][0]: tensor([-1.1477e-02, -4.2809e-02, -3.8899e-02, -7.1205e-02,  9.7170e-01,
+        -2.8075e-02, -5.3261e-02,  1.7110e-02,  2.8214e-02,  5.4749e-04,
+        -2.0690e-02, -1.7723e-02, -4.9393e-02, -7.7333e-02,  8.1707e-01,
+        -3.1244e-02, -2.7709e-02, -3.2699e-02,  9.0558e-01,  9.6456e-01,
+         2.5619e-01,  2.2354e-01,  3.4496e-01,  4.1108e-02], device='cuda:0')
+2026-07-30 16:17:05 | INFO | output_dict['text_class'][0]: tensor([ 2.2575e-03, -2.8054e-02, -1.6859e-02,  1.1291e-01,  4.8357e-01,
+        -5.6231e-02, -5.6970e-02,  5.1762e-02, -6.6264e-04, -7.4077e-02,
+        -2.8387e-02, -1.2467e-01,  6.6113e-02, -1.0856e-01,  7.2354e-01,
+         8.9095e-03,  3.1775e-02, -6.4494e-02,  8.3372e-01,  1.0082e+00,
+         1.2878e-01,  2.6275e-01,  2.1161e-01,  1.1864e-01], device='cuda:0')
+2026-07-30 16:17:05 | INFO | output_dict['label'][0]: tensor([0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0.,
+        1., 1., 0., 0., 0., 0.], device='cuda:0')
+2026-07-30 16:17:05 | INFO | output_dict['image_hash'][16][0]: tensor([-0.4305, -0.5198, -0.3372, -0.9739,  0.2926, -1.0889, -0.8817, -0.4544,
+        -1.3795, -0.3431, -0.9949,  0.0583, -1.3046, -0.7132,  0.7222, -0.9908],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:17:05 | INFO | output_dict['text_hash'][16][0]: tensor([-0.7298, -0.4029, -0.3503, -0.9907,  0.4327, -1.0862, -0.8530, -0.4647,
+        -1.3022, -0.2000, -0.8924, -0.0071, -1.2917, -0.7963,  0.6272, -0.9661],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:17:05 | INFO | output_dict['label_hash'][16][0]: tensor([-0.1520, -0.6194, -0.6055, -1.1904,  0.2474, -1.0983, -0.7785, -0.5797,
+        -1.4435, -0.5267, -1.0670, -0.0961, -1.4399, -0.8483,  0.5850, -1.0060],
+       device='cuda:0', grad_fn=<SelectBackward0>)
+2026-07-30 16:17:05 | INFO | Epoch 5 ==train== bit_total: 240000.0000, bit_correct_img: 236710.0000, bit_correct_txt: 232806.0000, sample_total: 10000.0000, sample_correct_img: 7626.0000, sample_correct_txt: 6360.0000, 
+2026-07-30 16:17:05 | INFO | Epoch 5 ==train== bit_acc_img: 0.9863, bit_acc_txt: 0.9700, bit_acc_avg: 0.9782, sample_acc_img: 0.7626, sample_acc_txt: 0.6360 sample_acc_avg: 0.6993
+2026-07-30 16:17:05 | INFO | Epoch 5 train average loss: 4.3919
+2026-07-30 16:17:05 | INFO | --- 梯度监控 Epoch 5 ---
+2026-07-30 16:17:05 | INFO |   LabelProjector: avg=2.30e-03  norm2=0.0746
+2026-07-30 16:17:05 | INFO | ----------------------------------------
+2026-07-30 16:17:05 | INFO | ===Valid===
+2026-07-30 16:17:13 | INFO | Epoch 5 valid_avg_loss: 4.7659
+2026-07-30 16:17:52 | INFO | 16 bit Image-to-Text mAP: 0.8466158567396117
+2026-07-30 16:17:52 | INFO | 16 bit Text-to-Image mAP: 0.8339766733872079
+2026-07-30 16:17:52 | INFO | 16 bit average mAP: 0.8402962650634098
+2026-07-30 16:17:52 | INFO |  16bit最佳模型-epoch 1! average_mAP: 0.841277
+2026-07-30 16:17:52 | INFO | 总体最佳模型-epoch 1! overall_avg_mAP: 0.841277
+2026-07-30 16:17:52 | INFO | Finished training!!!
+2026-07-30 16:17:52 | INFO | 开始时间: 2026-07-30_16:11:50
+2026-07-30 16:17:52 | INFO | 训练结束时间: 2026-07-30_16:17:52
+2026-07-30 16:17:52 | INFO | 训练总耗时: 0:06:02.028859
+2026-07-30 16:17:52 | INFO | 最佳Image-to-Text epoch: {16: 1} mAP: {16: 0.8481185219923977}
+2026-07-30 16:17:52 | INFO | 最佳Text-to-Image epoch: {16: 0.0} mAP: {16: 0.8359838573599817}
+2026-07-30 16:17:52 | INFO | 最佳epoch: {16: 1}, 最佳平均mAP: {16: 0.8412766414429395}
+2026-07-30 16:17:52 | INFO | 最佳总体epoch: 1, 最佳总体平均mAP: 0.8412766414429395
+2026-07-30 16:17:52 | INFO | 📊 训练过程已保存到 Excel: results/temp/MLP-mirflickr25k-16bit_seed0/stage3_train.xlsx
+2026-07-30 16:17:52 | INFO | ============================================================
+
+
+
+2026-07-30 16:34:29 | INFO | ============================================================
+2026-07-30 16:34:29 | INFO |            ===== MLP-mirflickr25k-[16]bit =====
+2026-07-30 16:34:29 | INFO | ============================================================
+2026-07-30 16:34:29 | INFO | ✅ 随机种子设置为 0
+2026-07-30 16:34:29 | INFO | 消耗部分随机数0.8444218515250481,0.5488135039273248,tensor([0.4963]),tensor([0.3990], device='cuda:0')
+2026-07-30 16:34:29 | INFO | ✅ See result at: results/temp/MLP-mirflickr25k-16bit_seed0
+2026-07-30 16:34:29 | INFO | Config(dataset='mirflickr25k', pkl_file='pkl_dataset/mirflickr25k.pkl', images_dir='/hy-tmp/mirflickr25k', label_dim=24, query_num=5000, train_num=10000, retrieval_num=None, num_workers=10, mode='test', train_stage=3, stages={1: {'enable': 1, 'load_pretrained_model': False, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 1e-05, 'LabelProjector_lr': 0, 'adapter_lr': 0.001, 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99}, 2: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.01, 'mAP_mode': 'both', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'temperature': 0.4}, 3: {'enable': 1, 'load_pretrained_model': True, 'epochs': 5, 'validate_freq': 1, 'clip_lr': 0, 'adapter_lr': 0, 'LabelProjector_lr': 0.0001, 'mAP_mode': 'real', 'batch_size': 64, 'warmup_proportion': 0.02, 'b2': 0.99, 'initial_validate': True, 'temperature': 0.4}}, epochs=10, validate_freq=3, hash_model='MLP', clip_model_path=None, hash_dim=16, hash_dim_list=[16], collab_dim=None, batch_size=64, temperature=0.4, temperature_end=None, temperature_schedule='cosine', learnable_temperature=False, temperature_lr=0, margin=4, pos_margin=0.1, quant_mode='l2', supcon_similarity_type='relative', loss_weights=[1, 0, 0.1], w_text=1, dropout=0.0, clip_lr=1e-06, adapter_lr=1e-06, LabelProjector_lr=0.0001, warmup_proportion=0.02, weight_decay=0.01, b2=0.999, mAP_mode='real', valid_d_type='hamming', initial_validate=False, need_tensorboard=False, need_valid_loss=True, save_model=True, save_just_best=True, result_dir='results/temp/MLP-mirflickr25k-16bit_seed0', log_dir='results/temp/MLP-mirflickr25k-16bit_seed0/train_test.log', tensorboard_dir='results/temp/MLP-mirflickr25k-16bit_seed0/stage0_tensorboard', checkpoint_dir='results/temp/MLP-mirflickr25k-16bit_seed0/checkpoints', stage_model_paths={1: 'results/temp/MLP-mirflickr25k-16bit_seed0/classifier_best_model.pth', 2: 'results/temp/MLP-mirflickr25k-16bit_seed0/projector_best_model.pth', 3: 'results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth'}, load_pretrained_model=False, pretrained_model_paths={}, test_model='results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth', eval_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.pkl', eval_compat_filepath='results/temp/MLP-mirflickr25k-16bit_seed0/eval.pkl', save_bincode=True, eval_xlsx_path='results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.xlsx', map_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], precision_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], recall_klist=[1, 5, 10, 20, 30, 40, 50, 100, None], pr_rlist=None, d_type='hamming', seed=0, app_model_path='app_model/MLP_mirflickr25k_16bit_hash_model.pth', db_dir='./database', db_file='./database/MLP_mirflickr25k_16bit_hash_db.pkl', metadata_file='./database/MLP_mirflickr25k_16bit__hash_meta.json', db_type='hash')
+2026-07-30 16:34:29 | INFO | 开始时间: 2026-07-30_16:34:29
+2026-07-30 16:34:29 | INFO | =====load_data=====
+2026-07-30 16:34:29 | INFO | query_data: 5000
+2026-07-30 16:34:29 | INFO | train_data: 10000
+2026-07-30 16:34:29 | INFO | retrieval_data: 19581
+2026-07-30 16:34:29 | INFO | 第一个训练样本: ['d40 500mmf8nreflex red heels car wheel tire parking lot']
+2026-07-30 16:34:29 | INFO | ===== Test =====
+2026-07-30 16:34:29 | INFO | =====load_model=====
+2026-07-30 16:34:33 | INFO | 📂 load_trained_model from results/temp/MLP-mirflickr25k-16bit_seed0/entity_best_model.pth
+2026-07-30 16:35:14 | INFO | 16 bit Image-to-Text mAP: 0.8481185219923977
+2026-07-30 16:35:14 | INFO | 16 bit Text-to-Image mAP: 0.8344347608934812
+2026-07-30 16:35:14 | INFO | 16 bit average mAP: 0.8412766414429395
+2026-07-30 16:35:46 | INFO | 离线评估数据已保存
+2026-07-30 16:35:46 | INFO | ===meta===
+2026-07-30 16:35:46 | INFO | 16: {'num_query': 5000, 'num_retrieval': 19581, 'hash_bits': 16, 'binary': True, 'label_dim': 24, 'filepath': 'results/temp/MLP-mirflickr25k-16bit_seed0/eval_16bit.pkl'}
+2026-07-30 16:35:47 | INFO | 💾 app_model saved to app_model/MLP_mirflickr25k_16bit_hash_model.pth

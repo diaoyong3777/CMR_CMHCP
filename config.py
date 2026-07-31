@@ -122,7 +122,7 @@ class Config:
     map_klist: int | list | None = field(default_factory=lambda: [1,5,10,20,30,40,50,100,None]) # mAP@topklist
     precision_klist: int | list | None = field(default_factory=lambda: [1,5,10,20,30,40,50,100,None]) # P@topklist
     recall_klist: int | list | None = field(default_factory=lambda: [1,5,10,20,30,40,50,100,None]) # R@topklist
-    # None 表示recall点默认取0.1为间隔
+    # None 表示默认取 0.1, 0.2, ..., 1.0 共 10 个 recall 采样点
     pr_rlist: list | None = None # PR曲线rlist # PR 曲线的 recall 采样点
     d_type: str = "hamming" # 评估时的距离类型 【hamming, cosine, euclidean,rel】
 

@@ -704,7 +704,7 @@ def calc_pr_curve(full_relevance, recall_points=None):
 
     参数:
         full_relevance: [N_query, N_retrieval] 必须包含完整检索集（不能截断），每行是整个检索集针对一个查询的相关性 (0/1)
-        recall_points: list 或 np.ndarray，可选，固定召回率点，如 np.linspace(0,1,11)
+        recall_points: list 或 np.ndarray，可选，固定召回率点，如 np.linspace(0.1, 1.0, 10)
 
     返回:
         precision_points: np.ndarray, 对应 recall 点的平均精度
@@ -714,7 +714,7 @@ def calc_pr_curve(full_relevance, recall_points=None):
     topk = full_relevance.shape[1]
 
     if recall_points is None:
-        recall_points = np.linspace(0, 1, 11)  # 默认 0,0.1,...,1.0
+        recall_points = np.linspace(0.1, 1.0, 10)  # 默认 0.1,0.2,...,1.0
 
     precision_accum = np.zeros_like(recall_points, dtype=np.float32)
 
@@ -837,17 +837,17 @@ def calc_map_topk(topk_relevance, topk=None):
         total_ap = np.float64(0.0)
         for i in range(n_query):
             relevance = topk_relevance[i, :k]
-            # 如果没有相关样本，AP=0，不必往下计算
-            num_relevant = np.sum(relevance)
-            if num_relevant == 0:
+            # 分母按 min(K, M_i) 计算，其中 M_i 是完整检索集中的相关样本数。
+            total_relevant = np.sum(topk_relevance[i])
+            denominator = min(k, total_relevant)
+            if denominator == 0:
                 continue
             # 命中位置（从1开始计数）# 找到相关样本的位置（排名）
             hit_positions = np.where(relevance == 1)[0] + 1
-            # AP = mean( i / rank_i ) # 计算每个相关样本的精度
+            # 计算每个相关样本命中位置上的精度。
             ideal_ranks = np.arange(1, len(hit_positions) + 1, dtype=np.float64)
             precisions = ideal_ranks / hit_positions.astype(np.float64, copy=False)
-            # 计算平均精度
-            ap = np.mean(precisions, dtype=np.float64)
+            ap = np.sum(precisions, dtype=np.float64) / np.float64(denominator)
             total_ap += ap
         # 计算mAP
         maps.append(total_ap / np.float64(n_query))

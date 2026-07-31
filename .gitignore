@@ -1,38 +1,18 @@
-# Python cache and environments
+# Python cache and environment
 __pycache__/
-*.py[cod]
-*.pyo
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+*.pyc
 .venv/
-venv/
-env/
 
 # Editors and OS files
 .idea/
 .vscode/
-.DS_Store
 Thumbs.db
 ~$*
 
-# Dataset and generated retrieval assets
-pkl_dataset/*.pkl
-app/database/
-app/app_model/
-app/uploads/
-
-# Training outputs, checkpoints, and logs
-results/
-checkpoints/
-runs/
-play/tensorboard/
-play/logs
-*.log
-*.tfevents*
+# Model weights
 *.pt
 *.pth
 *.ckpt
 
-# Notebook/runtime byproducts
+# Notebook cache
 .ipynb_checkpoints/

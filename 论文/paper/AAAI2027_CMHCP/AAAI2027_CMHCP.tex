@@ -1,0 +1,424 @@
+\documentclass[letterpaper]{article}
+\usepackage[submission]{aaai2027}
+\usepackage[hyphens]{url}
+\usepackage{graphicx}
+\usepackage{natbib}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\urlstyle{rm}
+\def\UrlFont{\rm}
+\frenchspacing
+
+\pdfinfo{
+/TemplateVersion (2027.1)
+}
+
+\setcounter{secnumdepth}{0}
+
+\title{Cross-Modal Hashing via Classification and Projection}
+\author{Anonymous Submission}
+\affiliations{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Cross-modal hashing encodes images and texts as binary codes in a shared Hamming space, enabling compact storage and efficient retrieval. Existing supervised methods typically transform image and text representations directly into hash codes. The specific multi-label semantics contained in images and texts therefore lack an explicit connection to hash encoding, which hinders the full use of label information and limits retrieval performance. To address this issue, we decompose the encoding function of cross-modal hashing into classification and projection and train the model in three stages: classification training, projection training, and joint calibration, thereby producing more discriminative hash codes. First, we use CLIP encoders to extract image and text features and train modality-specific classification adapters to produce explicit continuous multi-label predictions, allowing the model to recognize and represent the semantics present in each sample. Second, we train a label projector shared across the two modalities directly on ground-truth multi-hot labels. The projector maps multi-label semantics into continuous hash representations, which are quantized into binary codes in the shared Hamming space. Finally, we jointly calibrate the label projector along the complete image-text encoding path so that it adapts to the continuous multi-label predictions used at inference and reduces the interface discrepancy between its training and inference inputs. Experiments on MIRFlickr-25K, NUS-WIDE, and MS COCO show that the proposed method achieves higher retrieval accuracy than the compared methods, further demonstrating the effectiveness of the classification-projection functional decomposition and the three-stage training strategy.
+\end{abstract}
+
+\section{Introduction}
+
+Cross-modal retrieval uses one modality as a query to retrieve semantically related content from a database of another modality \citep{wang2024crossmodal}. Cross-modal hashing encodes different modalities into compact binary codes and performs nearest-neighbor retrieval using Hamming distance, making it an important approach to large-scale cross-modal retrieval \citep{jiang2017deep}. Existing studies have enhanced modality representations and cross-modal interactions through adversarial alignment \citep{li2018self}, Transformer-based representations and multi-granularity interactions \citep{tu2022differentiable,liu2023multi}, and vision-language pretrained representations \citep{radford2021learning,xia2023when}.
+
+In multi-label settings, labels mainly define semantic relations among samples or categories \citep{liu2019ranking,li2023adaptive,huo2024dsph,huo2024dnph}, or directly guide the learning of binary codes and hash functions \citep{liu2018fast,shen2021exploiting}. These approaches use label relations or representations, but each sample's specific multi-label semantics typically do not appear as an explicit intermediate representation in the image-text encoding path.
+
+To address this issue, we propose Cross-Modal Hashing via Classification and Projection (CMHCP), which decomposes encoding into two subtasks with distinct inputs, objectives, and evaluations. Continuous multi-label predictions serve as an explicit intermediate representation between semantic classification and label projection. Classification uses CLIP encoders and lightweight modality-specific classification adapters to generate these predictions, whereas a shared label projector maps them into continuous hash representations that are quantized into binary codes. CMHCP is trained through classification training, ground-truth-label-driven projection training, and joint calibration. The projector first learns the mapping from multi-label semantics to hash representations and then adapts to continuous predictions at inference.
+
+The main contributions are as follows:
+\begin{itemize}
+    \item To address the underutilization of label information when sample-specific multi-label semantics remain implicit during encoding, we propose a classification-projection framework connecting semantic classification and label projection through continuous multi-label predictions.
+    \item To reduce the projector's training-inference input mismatch, we use separate classification and ground-truth-label-driven projection training, followed by joint calibration that adapts the learned mapping to continuous multi-label predictions.
+    \item Under a unified protocol, CMHCP achieves the highest mAP@ALL among the compared methods across three datasets, three hash lengths, and three retrieval settings. Ablations further support staged training and joint calibration under the evaluated configuration.
+\end{itemize}
+
+\section{Related Work}
+
+Label information can be converted into supervisory relationships among samples or categories. SCM integrates semantic labels into hash learning to support large-scale data modeling \citep{zhang2014large}, whereas DCMH constructs a cross-modal similarity matrix according to label overlap \citep{jiang2017deep}. For finer-grained relation modeling, RDCMH derives a semi-supervised semantic ranking list from features and labels and incorporates multi-level semantic ranking structure into deep hash learning \citep{liu2019ranking}; ALECH adaptively models higher-order label correlations \citep{li2023adaptive}; and SCBCH constructs soft contrastive relationships according to the degree of overlap between label sets \citep{peng2026semantic}. DSPH organizes relationships among multi-label samples in the Hamming space through semantic-aware proxies \citep{huo2024dsph}; DNPH further adopts shared category proxies \citep{huo2024dnph}; and DScPH learns consistent penalizing fields for all classes \citep{qin2025deep}.
+
+Label vectors and category semantics can also directly participate in learning hash codes and hash functions. MDBE learns modality-specific hash functions from a classification perspective, enabling binary codes to retain category-discriminative information \citep{wang2016multimodal}. FDCH regresses the semantic labels of training samples to the corresponding hash codes and employs a drift term to adjust the regression and enhance the discriminative capability of the hash codes \citep{liu2018fast}. SRLCH exploits relational information among labels in the semantic space to bring similar data from different modalities closer in a low-dimensional Hamming subspace, while jointly learning hash functions and unified binary codes \citep{shen2021exploiting}. GCMLH generates a word embedding for each label and uses a GCN to learn highly correlated label embeddings \citep{shen2025graph}. LADH learns a sample-specific label distribution from multimodal features to characterize the relative importance of different labels for a sample, and jointly uses the learned label distributions and multimodal features to learn latent representations and hash codes \citep{lei2025label}. SDEH exploits semantic features in multi-label vectors and establishes cross-modal associations by decomposing shared semantic information among multimodal features \citep{fei2025semantic}. PromptHash constructs prompt text from category names and employs a text affinity-aware prompt-learning mechanism for adaptive cross-modal hashing \citep{zou2025prompthash}.
+
+Beyond label-based supervision, existing methods also improve representation and hash-generation mechanisms. DCHMT employs a multimodal Transformer to capture relative location information in images and generates binary codes through a differentiable selection mechanism \citep{tu2022differentiable}. DUaPH represents each multimodal sample as a multivariate Gaussian to characterize its semantic features and uncertainty \citep{han2026deep}. TwDH separates direct hash learning into differentiable hash generation and a long-short Hamming-space transformation \citep{tu2024two}. Unlike these methods, CMHCP decomposes encoding into semantic classification and label projection, with continuous multi-label predictions as their explicit interface.
+
+\section{Method}
+
+\subsection{Problem Definition and Overall Framework}
+
+Given a training set $\mathcal{D}=\{(\mathbf{v}_i,\mathbf{t}_i,\mathbf{c}_i)\}_{i=1}^{N}$, where $\mathbf{v}_i$ and $\mathbf{t}_i$ denote the $i$th image and its paired text, respectively, $\mathbf{c}_i\in\{0,1\}^{C}$ is the corresponding nonzero multi-hot label vector, and $C$ is the number of classes, our goal is to learn image and text hashing functions that generate $K$-bit binary codes $\mathbf{b}_i^v,\mathbf{b}_i^t\in\{-1,+1\}^{K}$ for both modalities, such that semantically related samples are close in the Hamming space.
+
+We functionally decompose the cross-modal hashing encoder into two separately defined, trained, and evaluated subtasks. Semantic classification identifies multi-label semantics from an image or text input. Label projection maps the multi-label semantics to a continuous hash representation and subsequently quantizes it into a binary code in the shared Hamming space. The two subtasks are connected through a common multi-label space and are sequentially composed into the complete hashing encoder at inference.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figures/framework.pdf}
+    \caption{Overview of CMHCP. The model decomposes encoding into semantic classification and label projection, which are trained through classification training, projection training, and joint calibration. During joint calibration, the CLIP encoders and modality-specific classification adapters are frozen, and only the shared label projector is updated.}
+    \label{fig:framework}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figures/loss.pdf}
+    \caption{Construction of hard-positive target weights. All values are rounded to two decimal places.}
+    \label{fig:hard-positive}
+\end{figure*}
+
+Semantic relatedness during training remains defined by label overlap, whereas the classification-projection decomposition describes the encoding process from an input of either modality to its hash code. Building on this decomposition, CMHCP is trained in three stages: classification training, projection training, and joint calibration, as illustrated in Figure~\ref{fig:framework}.
+
+First, the CLIP image encoder $E_v(\cdot)$ and text encoder $E_t(\cdot)$ extract image and text features, respectively:
+\begin{equation}
+\mathbf{f}_i^v=E_v(\mathbf{v}_i),\qquad
+\mathbf{f}_i^t=E_t(\mathbf{t}_i),\qquad
+\mathbf{f}_i^v,\mathbf{f}_i^t\in\mathbb{R}^{d}.
+\label{eq:modal-features}
+\end{equation}
+
+In our implementation, $E_v$ and $E_t$ use CLIP ViT-B/32 with feature dimension $d=512$.
+
+The modality-specific classification adapters $A_v(\cdot)$ and $A_t(\cdot)$ then map these features to the multi-label space:
+\begin{equation}
+\hat{\mathbf{c}}_i^v=A_v(\mathbf{f}_i^v),\qquad
+\hat{\mathbf{c}}_i^t=A_t(\mathbf{f}_i^t),\qquad
+\hat{\mathbf{c}}_i^v,\hat{\mathbf{c}}_i^t\in\mathbb{R}^{C}.
+\label{eq:classification-adapters}
+\end{equation}
+
+For a given hash length $K$, images and texts share a label projector $P_K(\cdot)$. Implemented as a linear layer with a bias term, the projector maps a $C$-dimensional multi-label representation to a $K$-dimensional continuous hash representation:
+\begin{equation}
+P_K(\mathbf{x})=\mathbf{W}_K\mathbf{x}+\boldsymbol{\beta}_K,\quad
+\mathbf{W}_K\in\mathbb{R}^{K\times C},\;
+\boldsymbol{\beta}_K\in\mathbb{R}^{K}.
+\label{eq:label-projector}
+\end{equation}
+The continuous hash representation of a multi-label input is the input-value-weighted combination of label components plus the bias term.
+
+The same $P_K$ is applied to ground-truth multi-hot labels, image continuous multi-label predictions, and text continuous multi-label predictions:
+\begin{equation}
+\begin{aligned}
+&\mathbf{h}_i^c=P_K(\mathbf{c}_i), &&
+\mathbf{h}_i^v=P_K(\hat{\mathbf{c}}_i^v),\\
+&\mathbf{h}_i^t=P_K(\hat{\mathbf{c}}_i^t), &&
+\mathbf{h}_i^c,\mathbf{h}_i^v,\mathbf{h}_i^t\in\mathbb{R}^{K}.
+\end{aligned}
+\label{eq:projector-inputs}
+\end{equation}
+
+All three continuous representations are quantized elementwise by $Q(\cdot)$ to obtain $\mathbf{b}_i^c,\mathbf{b}_i^v,\mathbf{b}_i^t\in\{-1,+1\}^{K}$:
+\begin{equation}
+Q(x)=
+\begin{cases}
++1, & x\ge 0,\\
+-1, & x<0.
+\end{cases}
+\label{eq:quantization}
+\end{equation}
+
+\subsection{Classification Training}
+
+Classification training maps both modalities into a shared multi-label space. For a minibatch of $B$ paired image-text samples, we use mean squared error to constrain the image and text continuous multi-label predictions to match the ground-truth multi-hot labels:
+\begin{equation}
+\mathcal{L}_{\mathrm{cls}}=
+\frac{1}{BC}\sum_{i=1}^{B}
+\left(
+\left\|\hat{\mathbf{c}}_i^v-\mathbf{c}_i\right\|_2^2+
+\left\|\hat{\mathbf{c}}_i^t-\mathbf{c}_i\right\|_2^2
+\right).
+\label{eq:classification-loss}
+\end{equation}
+
+The objective of Stage 1 is $\mathcal{L}_1=\mathcal{L}_{\mathrm{cls}}$.
+
+\subsection{Projection Training}
+
+Projection training is conducted independently with ground-truth multi-hot labels as inputs, without relying on image or text features. It maps multi-label semantics to continuous hash representations and obtains binary codes through quantization.
+
+Projection training and joint calibration use the same multi-label relational loss. For a minibatch containing $B$ representations and their labels, the continuous hash representations and labels are organized as
+\begin{equation}
+\begin{aligned}
+\mathbf{H}&=[\mathbf{h}_1;\ldots;\mathbf{h}_B]\in\mathbb{R}^{B\times K},\\
+\mathbf{C}&=[\mathbf{c}_1;\ldots;\mathbf{c}_B]\in\{0,1\}^{B\times C}.
+\end{aligned}
+\label{eq:batch-matrices}
+\end{equation}
+
+For an arbitrary anchor $i$, all other representations in the minibatch are candidates. Those whose labels overlap with the anchor labels form the positive candidate set:
+\begin{equation}
+\mathcal{P}(i)=
+\left\{j\in\{1,\ldots,B\}\setminus\{i\}
+\mid \mathbf{c}_i^{\top}\mathbf{c}_j>0\right\}.
+\label{eq:positive-set}
+\end{equation}
+
+The cosine similarity between an anchor and a candidate, together with the temperature-scaled matching probability, is defined as
+\begin{equation}
+\begin{aligned}
+s_{ij}&=\frac{\mathbf{h}_i^{\top}\mathbf{h}_j}
+{\|\mathbf{h}_i\|_2\|\mathbf{h}_j\|_2},\\
+p_{ij}&=
+\frac{\exp(s_{ij}/\tau)}
+{\sum_{\substack{\ell=1\\\ell\ne i}}^{B}\exp(s_{i\ell}/\tau)},
+\\
+&\quad j\in\{1,\ldots,B\}\setminus\{i\},
+\end{aligned}
+\label{eq:similarity-probability}
+\end{equation}
+where $\tau$ is the temperature coefficient, and the $\operatorname{softmax}$ normalization is performed over all candidates other than the anchor itself. The supervised contrastive loss averages all positive samples equally for each anchor \citep{khosla2020supervised}; however, some positive candidates may still be far from their corresponding anchors in the current space. Figure~\ref{fig:hard-positive} summarizes the hard-positive weighting scheme used to prioritize such samples. Specifically, we introduce a positive-pair similarity threshold $m$ and define their hardness according to their current similarity:
+\begin{equation}
+\begin{aligned}
+d_{ij}&=
+\left[\max\!\left(0,m-s_{ij}\right)\right]^2,\\
+\alpha_{ij}&=
+\frac{d_{ij}}
+{\sum_{r\in\mathcal{P}(i)}d_{ir}+\varepsilon},\\
+&\quad j\in\mathcal{P}(i).
+\end{aligned}
+\label{eq:hardness}
+\end{equation}
+
+Here, $\varepsilon=10^{-12}$ prevents a zero denominator in Equation~\eqref{eq:hardness}, and $m\in[-1,1]$ is an adjustable positive-pair similarity threshold. When $s_{ij}<m$, the positive candidate is assigned a nonzero hardness score, and a lower similarity yields a larger allocation weight $\alpha_{ij}$. The main experiments use $m=0.1$, thereby prioritizing positive samples whose similarity falls below this threshold.
+
+For anchor $i$, all representations other than itself and its positive candidates are negative candidates. Let $R_i$ denote the total $\operatorname{softmax}$ probability mass assigned to these negative candidates:
+\begin{equation}
+\begin{aligned}
+R_i&=1-\sum_{j\in\mathcal{P}(i)}p_{ij}\\
+&=\sum_{\substack{j\in\{1,\ldots,B\}\setminus\\(\mathcal{P}(i)\cup\{i\})}}p_{ij}.
+\end{aligned}
+\label{eq:negative-mass}
+\end{equation}
+
+We then use the stop-gradient operator $\operatorname{stopgrad}(\cdot)$ to construct a nonnegative target weight for each anchor-candidate pair:
+\begin{equation}
+\begin{aligned}
+q_{ij}&=
+\operatorname{stopgrad}\!\left(
+\begin{cases}
+p_{ij}+R_i\alpha_{ij}, & j\in\mathcal{P}(i),\\
+0, & j\notin\mathcal{P}(i),
+\end{cases}
+\right),\\
+&\quad j\in\{1,\ldots,B\}\setminus\{i\}.
+\end{aligned}
+\label{eq:target-weights}
+\end{equation}
+
+Equation~\eqref{eq:target-weights} retains the matching probabilities of positive candidates and reallocates the negative-candidate probability mass $R_i$ to hard positives according to $\alpha_{ij}$. If no positive candidate satisfies $s_{ij}<m$, no reallocation is performed.
+
+Let $\mathcal{V}=\{i\in\{1,\ldots,B\}\mid\mathcal{P}(i)\ne\varnothing\}$ be the set of anchors with at least one positive candidate in the minibatch. The final loss is averaged only over these anchors:
+\begin{equation}
+\mathcal{L}_{\mathrm{hp}}(\mathbf{H},\mathbf{C})=
+-\frac{1}{|\mathcal{V}|}
+\sum_{i\in\mathcal{V}}
+\sum_{j\in\{1,\ldots,B\}\setminus\{i\}}
+q_{ij}\ln p_{ij}.
+\label{eq:hard-positive-loss}
+\end{equation}
+
+Although all negative candidates satisfy $q_{ij}=0$, they still affect the loss through the $\operatorname{softmax}$ normalization in Equation~\eqref{eq:similarity-probability}. The greater the similarity between a negative candidate and its anchor, the larger its matching probability and the stronger the resulting separation constraint. If $\mathcal{V}=\varnothing$, we define $\mathcal{L}_{\mathrm{hp}}(\mathbf{H},\mathbf{C})=0$.
+
+To reduce the discrepancy between continuous hash representations and the final binary codes, the quantization loss for any representation matrix $\mathbf{H}=[\mathbf{h}_1;\ldots;\mathbf{h}_B]$ is defined as
+\begin{equation}
+\mathcal{L}_{\mathrm{q}}(\mathbf{H})=
+\frac{1}{BK}\sum_{i=1}^{B}
+\left\|\mathbf{h}_i-
+\operatorname{stopgrad}\!\left(Q(\mathbf{h}_i)\right)\right\|_2^2.
+\label{eq:quantization-loss}
+\end{equation}
+The quantization target $Q(\mathbf{h}_i)$ is treated as a constant during backpropagation. The loss uses the same zero threshold as retrieval and drives continuous representations toward vertices of the binary hypercube.
+
+Projecting the ground-truth multi-hot labels of the current minibatch yields $\mathbf{H}^c=[\mathbf{h}_1^c;\ldots;\mathbf{h}_B^c]$. Let $\mathcal{L}_{\mathrm{hp}}^c=\mathcal{L}_{\mathrm{hp}}(\mathbf{H}^c,\mathbf{C})$. The objective of projection training is
+\begin{equation}
+\mathcal{L}_2=
+\mathcal{L}_{\mathrm{hp}}^c+
+w_q\mathcal{L}_{\mathrm{q}}(\mathbf{H}^c),
+\label{eq:projection-objective}
+\end{equation}
+where $w_q$ is the quantization-loss weight.
+
+\subsection{Joint Calibration and Inference}
+
+During projection training, the shared label projector receives ground-truth multi-hot labels, whereas at inference it receives continuous multi-label predictions. To reduce the difference between these inputs, joint calibration feeds the image and text continuous multi-label predictions into the shared label projector and optimizes cross-modal hash representations along the complete image-text encoding path. During joint calibration, the CLIP encoders and modality-specific classification adapters are frozen, and only the shared label projector is updated.
+
+Let $\mathbf{H}^v=[\mathbf{h}_1^v;\ldots;\mathbf{h}_B^v]$ and $\mathbf{H}^t=[\mathbf{h}_1^t;\ldots;\mathbf{h}_B^t]$ denote the image and text continuous hash representations from the same $B$ pairs. Concatenating them along the batch dimension yields $\widetilde{\mathbf{H}}=[\mathbf{H}^v;\mathbf{H}^t]\in\mathbb{R}^{2B\times K}$. Duplicating the corresponding label matrix $\mathbf{C}$ yields $\widetilde{\mathbf{C}}=[\mathbf{C};\mathbf{C}]\in\{0,1\}^{2B\times C}$, forming an expanded minibatch of $2B$ representations. Thereafter, each representation is treated as a sample, and the loss no longer distinguishes its modal source.
+
+Substituting this expanded minibatch directly into the hard-positive loss yields $\mathcal{L}_{\mathrm{hp}}^{vt}=\mathcal{L}_{\mathrm{hp}}(\widetilde{\mathbf{H}},\widetilde{\mathbf{C}})$, where positive and negative relations are determined solely by label overlap. The objective of joint calibration is
+\begin{equation}
+\mathcal{L}_3=
+\mathcal{L}_{\mathrm{hp}}^{vt}
++w_q\left(
+\mathcal{L}_{\mathrm{q}}(\mathbf{H}^v)+
+\mathcal{L}_{\mathrm{q}}(\mathbf{H}^t)
+\right).
+\label{eq:calibration-objective}
+\end{equation}
+
+Joint calibration operates along the complete classification-projection path, enabling the shared label projector to adapt to image and text continuous multi-label predictions and promoting consistency between their hash representations. Classification and projection therefore form the two core subtasks of the hashing encoder, while the three stages sequentially train these subtasks and calibrate their interface.
+
+Ground-truth labels are not used at inference. For an arbitrary image or text query, the final binary code is
+\begin{equation}
+\begin{aligned}
+&\mathbf{b}^v=Q\!\left(P_K(A_v(E_v(\mathbf{v})))\right),\\
+&\mathbf{b}^t=Q\!\left(P_K(A_t(E_t(\mathbf{t})))\right),\\
+&\mathbf{b}^v,\mathbf{b}^t\in\{-1,+1\}^{K}.
+\end{aligned}
+\label{eq:inference}
+\end{equation}
+
+\begin{table*}[!t]
+    \centering
+    \begin{tabular}{ccccccccccc}
+        \toprule
+        & & \multicolumn{3}{c}{MIRFlickr-25K} & \multicolumn{3}{c}{NUS-WIDE} & \multicolumn{3}{c}{MS COCO} \\
+        \cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+        Task & Method & 16 bit & 32 bit & 64 bit & 16 bit & 32 bit & 64 bit & 16 bit & 32 bit & 64 bit \\
+        \midrule
+        \multirow{6}{*}{$\mathrm{I}\rightarrow\mathrm{T}$} & DCHMT & 0.8213 & 0.8243 & 0.8227 & 0.6934 & 0.7002 & 0.7034 & 0.6887 & 0.7013 & 0.7076 \\
+         & DSPH & 0.8161 & 0.8286 & 0.8568 & 0.6992 & 0.7155 & 0.7296 & 0.7050 & 0.7409 & 0.7673 \\
+         & DNPH & 0.7697 & 0.8032 & 0.8250 & 0.6491 & 0.7075 & 0.7145 & 0.6361 & 0.7009 & 0.7307 \\
+         & DScPH & \underline{0.8467} & \underline{0.8553} & \underline{0.8610} & \underline{0.7082} & 0.7180 & \underline{0.7314} & 0.6829 & 0.7226 & 0.7587 \\
+         & DUaPH & 0.8364 & 0.8535 & 0.8576 & 0.7028 & \underline{0.7220} & 0.7272 & \underline{0.7142} & \underline{0.7635} & \underline{0.7851} \\
+         & \textbf{CMHCP} & \textbf{0.8481} & \textbf{0.8574} & \textbf{0.8638} & \textbf{0.7261} & \textbf{0.7389} & \textbf{0.7476} & \textbf{0.7474} & \textbf{0.7790} & \textbf{0.7954} \\
+        \midrule
+        \multirow{6}{*}{$\mathrm{T}\rightarrow\mathrm{I}$} & DCHMT & 0.8030 & 0.8049 & 0.8073 & 0.7083 & 0.7145 & 0.7143 & 0.6882 & 0.6988 & 0.7066 \\
+         & DSPH & 0.7993 & 0.8117 & 0.8323 & 0.7130 & 0.7291 & 0.7455 & 0.7115 & 0.7412 & 0.7665 \\
+         & DNPH & 0.7705 & 0.8044 & 0.8178 & 0.6716 & 0.7281 & 0.7311 & 0.6433 & 0.7081 & 0.7330 \\
+         & DScPH & \underline{0.8332} & \underline{0.8406} & \underline{0.8485} & \underline{0.7225} & \underline{0.7325} & \underline{0.7481} & 0.6852 & 0.7274 & 0.7634 \\
+         & DUaPH & 0.8185 & 0.8310 & 0.8369 & 0.7199 & 0.7290 & 0.7380 & \underline{0.7254} & \underline{0.7692} & \underline{0.7891} \\
+         & \textbf{CMHCP} & \textbf{0.8360} & \textbf{0.8495} & \textbf{0.8548} & \textbf{0.7445} & \textbf{0.7541} & \textbf{0.7623} & \textbf{0.7550} & \textbf{0.7890} & \textbf{0.8071} \\
+        \midrule
+        \multirow{6}{*}{$\mathrm{I}\leftrightarrow\mathrm{T}$} & DCHMT & 0.8119 & 0.8146 & 0.8145 & 0.7009 & 0.7068 & 0.7088 & 0.6860 & 0.6988 & 0.7063 \\
+         & DSPH & 0.8069 & 0.8174 & 0.8434 & 0.7028 & 0.7210 & 0.7371 & 0.7061 & 0.7402 & 0.7615 \\
+         & DNPH & 0.7659 & 0.7998 & 0.8214 & 0.6603 & 0.7178 & 0.7205 & 0.6373 & 0.7027 & 0.7296 \\
+         & DScPH & \underline{0.8396} & \underline{0.8479} & \underline{0.8548} & \underline{0.7149} & \underline{0.7249} & \underline{0.7388} & 0.6835 & 0.7250 & 0.7586 \\
+         & DUaPH & 0.8275 & 0.8411 & 0.8452 & 0.7097 & 0.7244 & 0.7315 & \underline{0.7155} & \underline{0.7630} & \underline{0.7876} \\
+         & \textbf{CMHCP} & \textbf{0.8413} & \textbf{0.8534} & \textbf{0.8591} & \textbf{0.7353} & \textbf{0.7465} & \textbf{0.7549} & \textbf{0.7512} & \textbf{0.7840} & \textbf{0.8012} \\
+        \bottomrule
+    \end{tabular}
+    \caption{mAP@ALL comparison across datasets and hash lengths. Boldface and underlining indicate the best and second-best results, respectively.}
+    \label{tab:main-results}
+\end{table*}
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=0.99\textwidth]{Figures/PR.pdf}
+    \caption{PR curves for both retrieval directions under the unified experimental protocol on MIRFlickr-25K, NUS-WIDE, and MS COCO at 16, 32, and 64 bits. The first three columns show $\mathrm{I}\rightarrow\mathrm{T}$ and the last three show $\mathrm{T}\rightarrow\mathrm{I}$.}
+    \label{fig:pr}
+\end{figure*}
+
+\begin{table*}[t]
+    \centering
+    \setlength{\tabcolsep}{2.0pt}
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}cccccc@{}}
+        \toprule
+        Path & Epochs (S1/S2/S3) & \shortstack{Stage 1\\Exact Match} & \shortstack{Stage 2\\Label mAP} & \shortstack{Stage 2 Image-Text\\$\mathrm{I}\leftrightarrow\mathrm{T}$ mAP} & \shortstack{Stage 3 Image-Text\\$\mathrm{I}\leftrightarrow\mathrm{T}$ mAP} \\
+        \midrule
+        3 & 0/0/15 & -- & -- & -- & 0.5561 \(\rightarrow\) 0.6120 (14) \\
+        1-3 & 5/0/10 & 0.3426 \(\rightarrow\) 0.3834 (5) & -- & -- & 0.7194 \(\rightarrow\) 0.7411 (8) \\
+        1-2-3 & 5/5/5 & 0.3426 \(\rightarrow\) 0.3834 (5) & 0.7967 \(\rightarrow\) 0.8037 (2) & 0.7124 \(\rightarrow\) 0.7178 (5) & 0.7418 \(\rightarrow\) \textbf{0.7512} (5) \\
+        \bottomrule
+    \end{tabular*}
+    \caption{Ablation results for three classification-projection training strategies on MS COCO with 16-bit codes. The notation $x\rightarrow y\,(n)$ denotes, in order, the epoch-1 result, the stage maximum, and the epoch at which that maximum occurs.}
+    \label{tab:ablation}
+\end{table*}
+
+\section{Experiments}
+
+\subsection{Experimental Settings}
+
+\paragraph{Datasets and unified split.}
+We use three public multi-label image-text retrieval benchmarks: MIRFlickr-25K \citep{huiskes2008mir}, NUS-WIDE \citep{chua2009nuswide}, and MS COCO \citep{lin2014coco}. They span different dataset sizes and label spaces while retaining comparability with prior cross-modal hashing research. After preprocessing, the three datasets contain 24,581, 195,834, and 122,218 samples with at least one selected category label, respectively. The corresponding category counts are 24, 21, and 80. All methods use the same fixed split: samples are permuted with seed 0; the first 5,000 form the query set, the remainder form the retrieval set, and its first 10,000 form the training set.
+
+\paragraph{Baselines and unified protocol.}
+We compare CMHCP with DCHMT \citep{tu2022differentiable}, DSPH \citep{huo2024dsph}, DNPH \citep{huo2024dnph}, DScPH \citep{qin2025deep}, and DUaPH \citep{han2026deep}. Each method retains its original architecture, objective, training procedure, and preprocessing, while the sample split, hash lengths, and external evaluation program are shared.
+
+\paragraph{Evaluation metrics.}
+We evaluate image-to-text ($\mathrm{I}\rightarrow\mathrm{T}$) and text-to-image ($\mathrm{T}\rightarrow\mathrm{I}$) retrieval using mAP@ALL and precision-recall (PR) curves. Results are ranked by ascending Hamming distance, with stable sorting for ties. A result at rank $\ell$ is relevant, $\operatorname{rel}_i(\ell)=1$, if it shares at least one label with query $i$; otherwise, $\operatorname{rel}_i(\ell)=0$. Let $N_r$ denote the retrieval-set size, and let $M_i=\sum_{\ell=1}^{N_r}\operatorname{rel}_i(\ell)$ be the number of retrieval samples relevant to query $i$. For $M_i>0$, Precision@K and Recall@K are
+\begin{equation}
+\begin{aligned}
+P_i(K)&=\frac{1}{K}\sum_{\ell=1}^{K}\operatorname{rel}_i(\ell),\\
+R_i(K)&=\frac{1}{M_i}\sum_{\ell=1}^{K}\operatorname{rel}_i(\ell).
+\end{aligned}
+\label{eq:precision-recall}
+\end{equation}
+
+When $M_i=0$, the query contributes 0 to mAP and every PR sampling point.
+
+Let $N_q$ denote the number of queries, and let $\mathcal{I}_+=\{i\in\{1,\ldots,N_q\}\mid M_i>0\}$ be the valid-query index set. For any cutoff $K\leq N_r$, mAP@K is defined directly as
+\begin{equation}
+\mathrm{mAP@K}=
+\frac{1}{N_q}
+\sum_{i\in\mathcal{I}_+}
+\frac{1}{\min(K,M_i)}
+\sum_{\ell=1}^{K}P_i(\ell)\operatorname{rel}_i(\ell).
+\label{eq:map-at-k}
+\end{equation}
+
+The denominator $\min(K,M_i)$ is the maximum possible number of relevant samples within the top $K$ results.
+
+We evaluate the complete retrieval set by setting $K=N_r$ in Equation~\eqref{eq:map-at-k}; the resulting metric is denoted by mAP@ALL.
+
+For a target recall $R$, let $K_i(R)$ be the first depth at which that recall is reached for each $i\in\mathcal{I}_+$. The macro-averaged precision is
+\begin{equation}
+\begin{aligned}
+&K_i(R)=
+\min\left\{K\in\{1,\ldots,N_r\}\mid R_i(K)\geq R\right\},\\
+&\overline{P}(R)=
+\frac{1}{N_q}
+\sum_{i\in\mathcal{I}_+}
+P_i\!\left(K_i(R)\right),\\
+&R\in\{0.1,0.2,\ldots,1.0\}.
+\end{aligned}
+\label{eq:pr-sampling}
+\end{equation}
+
+To assess retrieval performance, we report mAP@ALL over the complete retrieval set and use PR curves to characterize precision across recall levels. The same evaluation protocol is applied to all compared methods.
+
+\paragraph{Implementation details and reproducibility.}
+Under the unified protocol, all methods are implemented in PyTorch and evaluated with hash codes of 16, 32, and 64 bits, data-split and training seeds of 0, deterministic cuDNN and DataLoader settings, one run per configuration, and Hamming-distance retrieval. CMHCP uses pretrained CLIP ViT-B/32 and trains each stage for 5 epochs. Its Stage 1 learning rates are $10^{-5}$ and $10^{-3}$ for the CLIP encoders and classification adapters, respectively; the label-projector rates are $10^{-2}$ in Stage 2 and $10^{-1}$ on MS COCO or $10^{-4}$ otherwise in Stage 3. The default parameters are $\tau=0.4$, $m=0.1$, and $w_q=0.1$.
+
+\subsection{Comparison with Existing Methods}
+
+Table~\ref{tab:main-results} reports $\mathrm{I}\rightarrow\mathrm{T}$, $\mathrm{T}\rightarrow\mathrm{I}$, and bidirectional ($\mathrm{I}\leftrightarrow\mathrm{T}$) mAP@ALL for three datasets and three hash lengths. Directional rows report the best value recorded during training for each direction. The $\mathrm{I}\leftrightarrow\mathrm{T}$ rows use the checkpoint with the best mean of $\mathrm{I}\rightarrow\mathrm{T}$ and $\mathrm{T}\rightarrow\mathrm{I}$, so these values need not equal the mean of the two displayed directional maxima. CMHCP achieves the highest mAP@ALL in all 27 settings. Relative to the second-best result in each column, its margins are 0.14--0.89 percentage points on MIRFlickr-25K, 1.42--2.20 percentage points on NUS-WIDE, and 1.03--3.57 percentage points on MS COCO. The gains are smaller on MIRFlickr-25K, where all methods perform well, and more pronounced on NUS-WIDE and MS COCO. The PR curves in Figure~\ref{fig:pr} further show that CMHCP attains the highest or nearly the highest precision at most recall points, with clearer gains at medium-to-high recall on NUS-WIDE and MS COCO.
+
+\subsection{Ablation of the Classification-Projection Training Strategy}
+
+For compact notation, 1, 2, and 3 denote classification training, ground-truth-label projection training, and complete-path training, respectively. We compare the three strategies on MS COCO with 16-bit codes using the same total budget of 15 epochs. Stage-wise epoch allocations and learning rates are adjusted for each strategy. In the order of the CLIP encoders, classification adapters, and label projector, the learning rate is $(10^{-5},10^{-3},10^{-2})$ for 3. The two learning-rate tuples for 1-3 are $(10^{-5},10^{-3},0)$ and $(0,0,10^{-2})$. The three tuples for 1-2-3 are $(10^{-5},10^{-3},0)$, $(0,0,10^{-2})$, and $(0,0,10^{-1})$. All other settings are held constant.
+
+Table~\ref{tab:ablation} reports the average of the image and text exact-match accuracies after thresholding Stage 1 predictions at $>0.5$. It also reports Stage 2 label-projection mAP@ALL computed from ground-truth multi-hot labels to diagnose projection ability. The Stage 2 and Stage 3 image-text metrics are $\mathrm{I}\leftrightarrow\mathrm{T}$ mAP@ALL values along the actual encoding path.
+
+The maximum bidirectional mAP@ALL values of 1-3 and 1-2-3 are 0.7411 and 0.7512, respectively, both exceeding the end-to-end 3 baseline of 0.6120. Under the same 15-epoch budget, these results support staged training of the classification and projection subtasks. In the complete 1-2-3 path, label-projection mAP@ALL with ground-truth multi-hot inputs is 0.8037, whereas the highest bidirectional image-text mAP@ALL before Stage 3 is 0.7178. This gap shows that projection ability under ground-truth inputs does not fully translate to retrieval driven by continuous multi-label predictions. The maximum Stage 1 exact-match accuracy of 0.3834 also indicates that the classification predictions can be further improved. Joint calibration increases bidirectional image-text mAP@ALL to 0.7512, showing that Stage 3 improves the complete encoding path under the current configuration. The complete 1-2-3 path also slightly outperforms the 1-3 variant, suggesting that independent ground-truth-label projection training may benefit subsequent projection-path learning.
+
+\subsection{Parameter Sensitivity Analysis}
+
+On MIRFlickr-25K with 16-bit codes, we vary one parameter at a time and report the highest bidirectional mAP@ALL on the image-text path during projection training and joint calibration. We test $\tau\in\{0.1,0.2,\ldots,1.0\}$, $w_q\in\{0,0.001,0.01,0.1,1\}$, and $m\in\{-1.0,-0.9,\ldots,1.0\}$ while holding the others at their defaults.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{Figures/hyperparameter.pdf}
+    \caption{Effects of the temperature coefficient $\tau$, quantization-loss weight $w_q$, and positive-pair similarity threshold $m$ on bidirectional mAP@ALL for MIRFlickr-25K with 16-bit hash codes.}
+    \label{fig:hyperparameter}
+\end{figure}
+
+As $\tau$ increases from 0.1 to 0.4, bidirectional mAP@ALL rises from 0.8021 to 0.8413 and then fluctuates slightly. As $w_q$ increases from 0 to 0.1, bidirectional mAP@ALL rises from 0.8310 to 0.8413; it then falls to 0.8260 at $w_q=1$. Performance increases as $m$ approaches 0, peaks at 0.8413 for $m=0.1$, and then slightly decreases or fluctuates. Accordingly, the main experiments use $\tau=0.4$, $w_q=0.1$, and $m=0.1$.
+
+\section{Conclusion}
+
+We propose CMHCP, which connects classification and projection through continuous multi-label predictions; it achieves the highest mAP@ALL in all evaluated settings, while the ablations support staged training and joint calibration under the current configuration.
+
+The explicit division between classification and projection also provides two directions that can be advanced independently. On the classification side, future work can investigate multi-label classification and vision-language representation methods to obtain more accurate and robust continuous multi-label predictions. On the projection side, future work can study label-relation modeling, continuous hash-representation learning, and discrete optimization to improve the generation of binary codes from multi-label semantics.
+
+\bibliography{references}
+
+\end{document}
