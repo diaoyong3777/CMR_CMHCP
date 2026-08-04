@@ -175,6 +175,7 @@ Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
 # 如果 ssh -V 已能正常运行，可以跳过此行
 $env:Path += ";C:\Windows\System32\OpenSSH"
 
-# 将远程服务器的 5000 端口映射到本机 5000 端口
+# 将本机 5000 端口转发到远程 Flask 服务的 5000 端口
+# SSH_PORT 是服务器提供的 SSH 登录端口，与 Flask 的 5000 端口不同
 ssh -L 5000:127.0.0.1:5000 -p SSH_PORT SSH_USER@SSH_HOST
 ```

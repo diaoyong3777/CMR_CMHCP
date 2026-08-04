@@ -168,6 +168,7 @@ Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0
 # Skip this line if `ssh -V` already works.
 $env:Path += ";C:\Windows\System32\OpenSSH"
 
-# Forward port 5000 on the remote server to port 5000 on the local machine.
+# Forward local port 5000 to the remote Flask service on port 5000.
+# SSH_PORT is the server's SSH login port and is separate from the Flask port.
 ssh -L 5000:127.0.0.1:5000 -p SSH_PORT SSH_USER@SSH_HOST
 ```

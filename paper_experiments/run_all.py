@@ -15,7 +15,7 @@ EXPERIMENT_MODULES = [
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="依次运行论文主实验、阶段消融和超参数分析")
+    parser = argparse.ArgumentParser(description="依次运行超参数分析、阶段消融和论文主实验")
     parser.add_argument(
         "--continue-on-error",
         action="store_true",

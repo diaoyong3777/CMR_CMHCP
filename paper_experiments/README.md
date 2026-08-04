@@ -1,8 +1,6 @@
 # 论文实验
 
-这个目录放论文正式实验入口。脚本风格沿用外部 `ablation_experiments.py`：顶部集中配置 `ROOT`、`DELETE_PTH_AFTER_EXP`、`BASE`、`EXPS`，下面直接循环运行，方便临时打开或关闭实验组。
-
-探索性网格和临时补实验仍可直接用根目录的 `ablation_experiments.py`。如果某个探索结果要写进论文，再整理进本目录对应脚本。
+这个目录包含论文正式实验入口。各脚本在文件顶部集中配置 `ROOT`、`DELETE_PTH_AFTER_EXP`、`BASE` 和实验列表，并按配置依次运行。
 
 ## 一键运行全部实验
 
@@ -53,9 +51,9 @@ python -m paper_experiments.run_stage_ablation
 
 ## 超参数分析
 
-默认使用 `flickr25k-16bit`，新版三阶段配置，扫描：
+默认使用 MIRFlickr-25K 16-bit 和当前三阶段配置，扫描：
 
-- `tp`: 固定 `m=0.1、wq=0.1`，在 Flickr-16bit 上扫描 `0.1~1.0`（步长 `0.1`）
+- `tp`: 固定 `m=0.1、wq=0.1`，在 MIRFlickr-25K 16-bit 上扫描 `0.1~1.0`（步长 `0.1`）
 - `wq`: `0, 0.001, 0.01, 0.1, 1`
 - `m`: `-1.0~1.0`（步长 `0.1`）
 
